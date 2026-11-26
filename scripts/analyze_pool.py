@@ -101,9 +101,17 @@ report.md(f"""
      - to determine the dilutions over which the pool is in the linear range and recommend
        a dilution factor for future experiments that use this pool
 
-    This analysis outputs CSV files with the information needed for any subsequent
-    re-pooling calculations. The plots in the report below are interactive: mouse over for
-    details.
+    This analysis outputs two CSV files containing the information needed for downstream
+    analyses:
+
+     - `./results/pool_composition/{pool}_barcode_composition.csv`: contains the average
+       share of each barcode in the pool, along with strain and stock information where
+       applicable. This can be used for re-pooling calculations.
+     - `./results/pool_composition/{pool}_pool_summary.csv`: contains summary
+       information about the pool, notably the estimated titer and recommended dilution
+       factor.
+
+    The plots in the report below are interactive: mouse over for details.
 
     ## Overview
     """)
