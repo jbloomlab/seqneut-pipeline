@@ -37,7 +37,6 @@ POOL_THRESHOLDS = [
     "min_neut_standard_frac_per_well",
     "linearity_window_dilutions",
     "linearity_slope_tol",
-    "max_stock_share_ratio",
 ]
 
 

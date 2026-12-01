@@ -30,6 +30,12 @@ IDEAL_SLOPE = 1.0
 DEFAULT_LINEARITY_WINDOW_DILUTIONS = 3
 DEFAULT_LINEARITY_SLOPE_TOL = 0.3
 
+# How many fold the stocks of one strain may differ in measured share before the strain is
+# reported. A tube that grew poorly is off by much more than this, and the report says what
+# the ratio is and leaves the reader to judge it against the volumes that went in, so the
+# threshold only decides what is worth a second look rather than what is wrong.
+STOCK_SHARE_RATIO = 3
+
 # the unit a pool can be balanced by, and so the unit an equal share is an equal share of
 POOL_BY_OPTIONS = ("strain", "barcode", "stock")
 
@@ -623,7 +629,7 @@ def diverging_stocks(shares, viral_library, factor):
         high = group["measured_share"].max()
         ratio = high / low if low > 0 else None
         # `>` rather than `>=`: stocks exactly `factor`-fold apart are within what the
-        # threshold allows, as `max_stock_share_ratio` names the largest ratio accepted
+        # threshold allows, `factor` being the largest ratio accepted
         if ratio is None or ratio > factor:
             rows.append(
                 {

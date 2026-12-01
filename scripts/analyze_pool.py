@@ -36,6 +36,7 @@ from miscellaneous_plate_funcs import (
 )
 from pool_funcs import (
     IDEAL_SLOPE,
+    STOCK_SHARE_RATIO,
     analysis_wells,
     barcode_fractions,
     dilution_means,
@@ -83,7 +84,6 @@ pool_config = snakemake.params.pool_config
 date = pool_config["date"]
 plates = pool_config["miscellaneous_plates"]
 pool_by = pool_config["analyze_by"]
-max_stock_share_ratio = pool_config["max_stock_share_ratio"]
 
 print(f"Analyzing pool {pool} from {date}, by {pool_by}")
 
@@ -1537,7 +1537,7 @@ if len(absent):
     )
 
 if pool_by == "stock":
-    diverging = diverging_stocks(shares, member_library, max_stock_share_ratio)
+    diverging = diverging_stocks(shares, member_library, STOCK_SHARE_RATIO)
     if len(diverging):
         # slotted into this subsection rather than the report's block: it is about the
         # shares the subsection plots, and is read against them
@@ -1547,7 +1547,7 @@ if pool_by == "stock":
                 {
                     "text": (
                         "whose stocks differ in measured share by more than "
-                        f"{max_stock_share_ratio}-fold"
+                        f"{STOCK_SHARE_RATIO}-fold"
                     ),
                     "details": diverging.assign(
                         min_share=lambda x: x["min_share"].map(round_sig),
@@ -1561,7 +1561,7 @@ if pool_by == "stock":
                         "At least one viral strain is present in multiple stocks that "
                         "were pooled here. This warning is triggered when the difference "
                         "between stocks of the same strain in their measured share of "
-                        f"the pool exceeds {max_stock_share_ratio}-fold. Read the ratio "
+                        f"the pool exceeds {STOCK_SHARE_RATIO}-fold. Read the ratio "
                         "against the volumes that went in: stocks added at equal volumes "
                         "should hold about the same amount of virus, and stocks added to "
                         "a chosen ratio should differ by about that ratio. Some possible "

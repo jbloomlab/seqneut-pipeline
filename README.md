@@ -691,8 +691,8 @@ analyze_single_well_infections:
 The keys are:
 
  - `analyze_by`: what each well was infected with, which is `strain`, `barcode`, or `stock`. Described below.
- - `miscellaneous_plates`: the plates to analyze together, which must share one `viral_library` and one `neut_standard_set`. Contamination is traced across all of them.
- - `description`: what the experiment was, shown at the top of the report.
+- `miscellaneous_plates`: the plates to analyze together, which must share one `viral_library` and one `neut_standard_set`. Contamination is traced across all of them.
+- `description`: what the experiment was, shown at the top of the report.
  - `max_other_library_frac`: flag a well when more than this fraction of its non-neutralization-standard reads are library barcodes that do not belong in it.
  - `max_unmatched_frac`: flag a well when more than this fraction of its non-neutralization-standard reads match neither the viral library nor the neutralization standard.
  - `min_parsed_reads_per_well`: flag a well with fewer parsed reads than this as `too_shallow`.
@@ -706,7 +706,7 @@ The four thresholds only decide which wells are flagged and warned about.
 `analyze_by` says what each well was infected with, and so how its barcodes are counted.
 The `samples_csv` of every plate of the analysis names that for each well in a column of the same name, as does the viral library for each barcode.
 A blank in that column marks an uninfected well, which should hold only the neutralization standard.
-`analyze_by` is one of:
+`analyze_by` should be one of:
 
  - `strain`: the well should hold every barcode of that strain, however many there are.
  - `barcode`: the well should hold that one barcode and nothing else. Choose this when each barcode of a strain was grown as its own stock and put in its own well.
@@ -728,13 +728,8 @@ The titer of a well is its expected barcode reads divided by its neutralization-
 These titers should be interpreted carefully, as they assume each infection was performed in the linear range (where there is a linear relationship between the amount of input virus and the resulting spike-in normalized counts), which may not be true for every virus.
 
 ### analyze_pools
-An optional key that analyzes miscellaneous plates infected with a library pool over a serial dilution, to measure how much of the pool each unit of the library contributes.
-If you do not have any such plates, leave this key out or set it to null.
 
-The pipeline measures the pool and stops there.
-It computes no volumes, no ratio to add, and no judgement about which units are too weak to re-pool: those depend on how a project re-pools, and are computed in the project from the CSVs this writes.
-
-Each entry is one pool, reported on its own page of the docs under *Library quality-control*:
+This is an optional key that can be used to analyze library pooling experiments designed to measure and evaluate the composition of a viral library. Each entry analyzes one pooling experiment and produces a corresponding report in the *Library quality-control* section of the docs. These can be configured as follows:
 
 ```yaml
 analyze_pools:
@@ -751,61 +746,28 @@ analyze_pools:
     min_neut_standard_frac_per_well: 0.001
     linearity_window_dilutions: 3
     linearity_slope_tol: 0.3
-    max_stock_share_ratio: 3
     addtl_viral_cols_to_show: []
 ```
 
-Each plate needs a `date`, and its `samples_csv` a `dilution_factor` and a `replicate` for every well: the dilution the pool was at, and which replicate of the dilution series the well belongs to.
-Listing several plates measures the pool as replicates of one dilution series, their wells fit and read together, so they must share a `viral_library`, a `neut_standard_set` and a `date`.
-A replicate of the series is a plate's replicate, each plate numbering its own from one.
-The report summarizes the experiment by the replicates and dilutions it holds, and warns where a dilution was measured in fewer replicates than the rest of the series.
-Where several pools were diluted on one physical plate, give the plate one entry under the top-level `miscellaneous_plates` and each pool its own `analyze_pools` entry, with `pool_wells` picking that pool's wells out of the plate.
+The configurable keys here are:
 
-The keys are:
+- `analyze_by`: specifies how the pooling was performed and how the resulting pool composition should be analyzed. This sets what unit is expected to be an equal share of the pool. Must be one of: `strain`, `barcode`, or `stock`. Choose `barcode` if each pooled unit was a single barcode, `strain` if each pooled unit was a strain-level rescue with one or more barcodes, or `stock` if a strain is present in more than one tube (e.g. individual barcode rescues) and you want each tube measured as its own unit. `stock` requires a `stock` column in the `viral_library` csv naming the tube of every barcode, where each tube holds a single strain.
+- `miscellaneous_plates`: specifies the name of the `miscellaneous_plates` entry containing the pool data. These entries must contain `date`, `viral_library`, `neut_standard_set`, and `samples_csv` keys. The `samples_csv` file must contain the following columns: `well`, `fastq`, `dilution_factor`, and `replicate`. Optionally, this can also contain a `pool` column that should be specified if multiple pools were run on the same physical plate.
+- `description`: a description of the experiment. This text will be shown at the top of the report document.
+- `linear_range_wells`: this sets the wells where the composition is read from and is a manual override for the automatically recommended dilution factor. This should be specified as `<plate>:<well>`, e.g. `260918_repool:D6, 260918_repool:E6`. Use with caution and only set if the automatically chosen wells are obviously bad.
+- `pool_wells`: specify which wells on the plate should be analyzed for this pool. Use this only if you have multiple pools being run on the same physical plate. This is used in conjunction with the `pool` column in the `miscellaneous_plates` samples CSV to select which wells to analyze for this pool.
+- `pool_members`: specify which strains are expected to be present in the pool. Use this only if the pool is a subpool of the full viral library. This should be specified as `<viral library column>: <value>`, e.g. `{subtype: H1N1seasonal}` and requires that the column be present in the specified `viral_library`.
+- `min_avg_barcode_count_per_well` and `min_neut_standard_frac_per_well`: well-level QC thresholds to require a minimum average barcode count and a minimum fraction of counts mapping to a neutralization standard barcode.
+- `linearity_window_dilutions`: how large a window to use when determining the linear range. By default, this considers consecutive windows of 3 dilutions.
+- `linearity_slope_tol`: set the window around the ideal slope of +1 for automatic determination of the linear range. By default, this is set to 0.3 so the first window with a slope between 0.7-1.3 is selected.
+- `addtl_viral_cols_to_show`: a list of additional columns from the `viral_library` csv to show in the report and output CSV.
 
- - `analyze_by`: the unit that an equal share of the pool is an equal share *of*, which is `strain`, `barcode`, or `stock`. An even share is one over the number of these among the pool's members, and it is what the report plots each unit against. `stock` needs a `stock` column in the viral library naming the tube of every barcode, and each tube must hold one strain.
- - `miscellaneous_plates`: the plates this pool was diluted on, which are replicates of one dilution series where there is more than one.
- - `description`: what the experiment was, shown at the top of the report.
- - `linear_range_wells`: the wells to read the composition from, overriding the ones located from the dilution series. Each is named `<plate>:<well>`, the plates of a pool naming their wells alike; a pool measured from a single plate may name a well on its own, so that `analysis_wells` from its summary CSV can be pasted here to pin the wells the fit chose. Described below.
- - `pool_wells`: this pool's wells, as `<samples CSV column>: <value>` pairs selecting them from the plate; empty takes every well, which is the case of one pool per plate. Each pool's wells are read as one dilution series, so a plate holding several pools needs this to tell them apart.
- - `pool_members`: the strains the pool was made from, as a single `<viral library column>: <value>` pair; empty takes the whole library. Reads of a library strain the pool was not made from are reported as contamination and left out of every share. A selection taking only some of a strain's barcodes is an error.
- - `min_avg_barcode_count_per_well` and `min_neut_standard_frac_per_well`: a well below either is left out of the dilution-series fit and of the composition. The average is over every barcode counted, the neutralization standard and any non-member included, so that the threshold means the same thing on a plate of a subpool as on one of the whole library.
- - `linearity_window_dilutions` and `linearity_slope_tol`: how the linear range is located, described below. The window must be an odd number of at least three.
- - `max_stock_share_ratio`: under `analyze_by: stock`, report a strain whose stocks differ in measured share by more than this many fold.
- - `addtl_viral_cols_to_show`: a list of viral library columns to show in the report and the output CSV, each of which must be constant across the barcodes of a strain.
 
-Diluting the pool should divide its viral counts by the dilution factor while leaving the neutralization standard alone, so the standard's share of the counts, as odds, rises along a straight line against the dilution factor on log-log axes for as long as that holds.
-The composition can only be read over the dilutions where it does: a well too concentrated for its counts to fall with dilution measures the assay rather than the pool.
-Every window of `linearity_window_dilutions` consecutive dilutions is fit, and the first whose slope is within `linearity_slope_tol` of the ideal marks where the pool starts responding.
-The composition is read from the **middle** dilution of that window, which leaves a dilution of margin on either side.
-The replicate wells of a dilution are averaged before the fit, as the geometric mean of their odds, so that the slope and the titer do not depend on how many replicates of each dilution were measured.
-The standard error a window reports is accordingly the scatter of its dilution means about its fitted line, rather than that of its individual wells, so it measures how straight the series is rather than how well the replicates of a dilution agree.
+The main outputs from these pool composition analyses are:
 
-An *ideal slope line* checkbox below the linear-range plot draws a line of the ideal slope over the selected window, dashed where the fits are solid.
-Only its height is fit, so it is what the odds would do if each dilution step divided the viral counts by that step, and a saturated pool shows as wells lying above it at the concentrated end.
-It is drawn only while a single window is selected, and is off by default.
-
-A pool with no window within tolerance never clearly responds to being diluted, so there is no dilution at which its composition can be read.
-Its report gives an error, tabulating the slope of every window and marking the one that came closest, and stops after the well QC and the linear range.
-It recommends no dilution and reports no composition and no titer, and its composition CSV is written with its header and no rows.
-A window that closes over a dilution whose wells all failed QC is fit and reported but is never within tolerance, as its middle is not the middle of the dilutions the plate holds and the wider step can pull its slope into tolerance.
-The report says which windows were excluded for this.
-`linear_range_wells` reads such a pool anyway, from the wells it names, whatever the fit says.
-The wells must all be at one dilution, since the composition is read at one, and must be wells that passed the well QC, a well that failed it not being trusted to measure the pool.
-The titer then comes from the window whose middle dilution is theirs, so that it describes the same dilutions as the composition.
-Where no window within tolerance centers on that dilution, the composition is still read but no titer is reported.
-
-The composition section quantifies how far from even the pool is, which the plot shows but does not measure.
-It gives the fold change between the most and least represented unit, each of those two extremes against an even share, and how many units are within 2-fold of one.
-These are computed over the units with reads, a unit with none having no finite fold change to the rest; those are counted beside the statistics and named in a warning below the plot.
-Where only one unit has reads there is no spread to report and the section says so, that being a near-total pooling failure rather than a missing block.
-
-`titer_vs_neut_standard` is how much virus the undiluted pool holds against the neutralization standard, in relative rather than infectious units.
-It is only comparable between pools read against the same standard on the same date, which is why the summary CSV names the date, the plates, and the standard set, and says which window of dilutions the titer came from.
-
-Under `analyze_by: stock`, a stock's share is what that one tube holds, measured from its own barcodes, which is the quantity a volume per tube is read off; a strain held as several tubes gets a share for each.
-A strain whose tubes differ in measured share by more than `max_stock_share_ratio` is reported, which is read against the volumes that went in.
-Tubes added at equal volumes should hold about the same amount of virus, and tubes added to a chosen ratio should differ by about that ratio, so a disagreement wider than any ratio intended says one tube grew poorly.
+* an HTML report that can be used to evaluate the library composition and balancing as well as estimates the appropriate dilution factor at which the library is in the linear range.
+* a CSV (`./results/pool_composition/{pool}_barcode_composition.csv`) with the average share of each barcode in the pool, along with strain and stock information where applicable. This can be used in downstream re-pooling calculations if needed.
+* a CSV (`./results/pool_composition/{pool}_pool_summary.csv`) with summary information about the pool, including the estimated titer and recommended dilution factor.
 
 ## Results of running the pipeline
 The results of running the pipeline are put in the `./results/` subdirectory of your main repo.
