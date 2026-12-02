@@ -11,6 +11,8 @@
 
 - A report's errors are now drawn in red where its warnings are amber, an error being something the report could not do rather than something to look at, and a warning takes an optional `level`. A warning's note is rendered as markdown, so a note can write a column name as code or emphasize a phrase.
 
+- The test example is now `./example/`, a small project to read and copy, holding one analysis of each kind. The reference `.gitignore` and SLURM profile a project copies are now `./example/.gitignore` and `./example/profiles/slurm/config.yaml`.
+
 - This is a major version because a project with its own rule named `analyze_single_well_infections` or `analyze_pool` has to delete it in the same commit that bumps this submodule, as `snakemake` will not parse two rules of the same name, and a configuration that already has an `analyze_single_well_infections`, `analyze_pools`, or `discarded_barcodes` key in some other format now fails validation. A project whose own rules write to `./results/pool_composition/` also has to rename those outputs, which the pipeline now writes.
 
 #### version 9.4.1
