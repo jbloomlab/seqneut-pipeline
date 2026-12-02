@@ -590,6 +590,59 @@ def unit_shares(fractions, viral_library, pool_by):
     return shares.sort_values("measured_share", ascending=False).reset_index(drop=True)
 
 
+def _checked_shares(shares):
+    """`shares` as a float series, after checking that they can be compared at all."""
+    shares = pandas.Series(shares, dtype=float).reset_index(drop=True)
+    if (shares < 0).any() or shares.isna().any():
+        raise ValueError(f"shares must be non-negative numbers, not {shares.tolist()}")
+    if shares.sum() <= 0:
+        raise ValueError("shares must not all be zero")
+    return shares
+
+
+def gini_coefficient(shares):
+    """The Gini coefficient of `shares`, scaled to run from 0 (even) to 1 (one unit only).
+
+    Half the mean absolute difference between every pair of shares, relative to the mean
+    share. Unscaled it cannot exceed (n - 1) / n, so it is multiplied by n / (n - 1) for
+    pools of different numbers of units to be compared on one scale.
+
+    Args:
+        `shares` (list-like)
+            Each unit's share; a zero counts as a unit.
+
+    Returns:
+        `float`
+
+    """
+    shares = _checked_shares(shares).sort_values().reset_index(drop=True)
+    n = len(shares)
+    if n < 2:
+        raise ValueError("a Gini coefficient needs at least two shares to compare")
+    ranks = pandas.Series(range(1, n + 1), dtype=float)
+    gini = 2 * (ranks * shares).sum() / (n * shares.sum()) - (n + 1) / n
+    return gini * n / (n - 1)
+
+
+def simpson_evenness(shares):
+    """Simpson's evenness of `shares`, from 1/n (one unit only) to 1 (even).
+
+    The inverse Simpson index, one over the sum of the squared proportions, is the number
+    of equal units the shares amount to; dividing it by the number of units n puts pools of
+    different numbers of units on one scale.
+
+    Args:
+        `shares` (list-like)
+            Each unit's share, taken as a proportion of their sum; a zero counts as a unit.
+
+    Returns:
+        `float`
+
+    """
+    shares = _checked_shares(shares)
+    return 1 / ((shares / shares.sum()) ** 2).sum() / len(shares)
+
+
 def diverging_stocks(shares, viral_library, factor):
     """Strains whose stocks' measured shares differ by more than `factor`.
 

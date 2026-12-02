@@ -66,6 +66,13 @@ for analysis, plate in ANALYSES.items():
             assert str(found) == str(
                 want
             ), f"{analysis} {column} is {found!r} but {want!r} was planted"
+    n_units = summary[f"n_{summary['analyze_by']}s"]
+    assert 0 <= summary["gini_coefficient"] <= 1 and (
+        1 / n_units <= summary["simpson_evenness"] <= 1
+    ), (
+        f"{analysis} evenness is out of range: Gini {summary['gini_coefficient']}, "
+        f"Simpson evenness {summary['simpson_evenness']} of {n_units}"
+    )
     # a pool with no linear range has no fit to take a titer from
     if pd.isna(planted_summary["linear_range_dilutions"]):
         assert pd.isna(summary["titer_vs_neut_standard"]), (
@@ -104,6 +111,8 @@ for column in [
     "analysis_wells",
     "linear_range_dilutions",
     "titer_vs_neut_standard",
+    "gini_coefficient",
+    "simpson_evenness",
 ]:
     assert pd.isna(unmeasured_summary[column]), (
         f"{UNMEASURED} reports {column} as {unmeasured_summary[column]!r}, but no "

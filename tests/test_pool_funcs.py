@@ -13,10 +13,12 @@ from pool_funcs import (
     dilution_means,
     diverging_stocks,
     fit_dilution_windows,
+    gini_coefficient,
     log_log_slope,
     member_barcodes,
     pool_samples,
     pool_units,
+    simpson_evenness,
     unit_shares,
 )
 
@@ -845,3 +847,44 @@ def test_defaults_are_the_documented_ones():
     assert DEFAULT_LINEARITY_WINDOW_DILUTIONS == 3
     assert DEFAULT_LINEARITY_SLOPE_TOL == 0.3
     assert IDEAL_SLOPE == 1.0
+
+
+def test_evenness_of_an_even_pool():
+    assert gini_coefficient([0.25] * 4) == pytest.approx(0)
+    assert simpson_evenness([0.25] * 4) == pytest.approx(1)
+
+
+def test_evenness_of_a_pool_of_one_unit():
+    shares = [1, 0, 0, 0]
+    assert gini_coefficient(shares) == pytest.approx(1)
+    assert simpson_evenness(shares) == pytest.approx(1 / 4)
+
+
+def test_evenness_of_an_uneven_pool():
+    shares = [0.5, 0.3, 0.2, 0]
+    # half the mean absolute difference over all 16 ordered pairs, over the mean of 0.25,
+    # scaled by 4 / 3
+    pairs = sum(abs(a - b) for a in shares for b in shares) / 16
+    assert gini_coefficient(shares) == pytest.approx(pairs / (2 * 0.25) * 4 / 3)
+    assert simpson_evenness(shares) == pytest.approx(1 / (0.25 + 0.09 + 0.04) / 4)
+
+
+def test_evenness_does_not_depend_on_order_or_scale():
+    shares = [0.1, 0.6, 0.3]
+    assert gini_coefficient(shares) == pytest.approx(gini_coefficient([6, 3, 1]))
+    assert simpson_evenness(shares) == pytest.approx(simpson_evenness([6, 3, 1]))
+
+
+@pytest.mark.parametrize(
+    "shares", [[0.5, -0.1, 0.6], [0, 0, 0], [0.5, float("nan"), 0.5]]
+)
+def test_evenness_rejects_shares_that_cannot_be_compared(shares):
+    with pytest.raises(ValueError):
+        gini_coefficient(shares)
+    with pytest.raises(ValueError):
+        simpson_evenness(shares)
+
+
+def test_gini_coefficient_needs_two_shares():
+    with pytest.raises(ValueError, match="at least two"):
+        gini_coefficient([1])

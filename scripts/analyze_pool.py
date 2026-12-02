@@ -42,9 +42,11 @@ from pool_funcs import (
     dilution_means,
     diverging_stocks,
     fit_dilution_windows,
+    gini_coefficient,
     member_barcodes,
     pool_samples,
     pool_units,
+    simpson_evenness,
     unit_shares,
 )
 from seqneut_funcs import narrow_for_altair, round_sig
@@ -1228,6 +1230,8 @@ if no_linear_range:
                 "linear_range_strict": False,
                 "analysis_wells_given": False,
                 "titer_vs_neut_standard": None,
+                "gini_coefficient": None,
+                "simpson_evenness": None,
             }
         ]
     ).to_csv(snakemake.output.pool_summary, index=False, float_format="%.4g")
@@ -1447,19 +1451,14 @@ if several_barcodes:
 
 # How far from even the pool actually is, which the plot shows but does not quantify: the
 # spread decides whether a re-pool is worth doing and by how much. Over the units with reads,
-# a unit with none having no finite fold change to the rest; they are counted beside it, and
-# the warning below the plot names them.
+# a unit with none having no finite fold change to the rest; the warning below the plot
+# names them.
 _present = plotted_shares.loc[plotted_shares["measured_share"] > 0, "measured_share"]
-_n_absent = int((plotted_shares["measured_share"] <= 0).sum())
 if len(_present) > 1:
     # `< 2` rather than `<= 2`: a unit exactly twofold off even is counted as outside,
     # the tile reading as how many are within a factor of two of their even share.
     _within_2fold = int(
         ((_present / even_share < 2) & (even_share / _present < 2)).sum()
-    )
-    _absent_caption = (
-        f"Computed over the {len(_present)} {pool_by}s with reads; {_n_absent} with none "
-        "are left out, having no finite fold change."
     )
 
     def _vs_even(share):
@@ -1474,6 +1473,9 @@ if len(_present) > 1:
             return f"{share / even_share:.1f}x over"
         return f"{even_share / share:.1f}x under"
 
+    # single numbers for how even the pool is, to compare one pool or re-pool with another
+    gini = gini_coefficient(_present)
+    evenness = simpson_evenness(_present)
     report.stat_tiles(
         {
             f"highest : lowest {pool_by}": (
@@ -1482,10 +1484,13 @@ if len(_present) > 1:
             "highest vs even share": _vs_even(_present.max()),
             "lowest vs even share": _vs_even(_present.min()),
             f"{pool_by}s within 2-fold of even": f"{_within_2fold} / {len(_present)}",
+            "Gini coefficient": f"{gini:.2f}",
+            "Simpson evenness": f"{evenness:.2f}",
         },
-        captions=[_absent_caption] if _n_absent else [],
+        captions=[],
     )
 else:
+    gini = evenness = None
     # The spread is what decides whether a re-pool is worth doing, so its absence is said
     # rather than left as a missing block: one unit with reads is a near-total pooling
     # failure, which is the case most worth being explicit about.
@@ -1493,6 +1498,33 @@ else:
         No spread statistics are shown: a fold change between {pool_by}s needs at least
         two with reads, and {"only one has" if len(_present) == 1 else "none has"} any.
         """)
+
+if len(_present) > 1:
+    with report.notes("What are the Gini coefficient and Simpson evenness metrics?"):
+        report.md(rf"""
+            Both the Gini coefficient and Simpson evenness summarize how evenly the pool
+            is balanced. This can be useful for comparing pooling attempts or evaluating
+            pool balancing across libraries. Note, these are computed over all {pool_by}s
+            with non-zero read counts ({pool_by}s with no reads are left out of these
+            metrics).
+
+            **Gini coefficient**: this gives a value from 0 (perfectly balanced) to 1 (all
+            reads map to one {pool_by}). It is computed as half the mean absolute
+            difference between every pair of shares, relative to the mean share
+            $\bar{{s}} = 1/n$, scaled by $n / (n - 1)$. This scaling factor ensures that
+            the ceiling is 1, regardless of the number of {pool_by}s. This is sometimes
+            referred to as the normalized or small-sample Gini coefficient.
+
+            $$G = \frac{{n}}{{n - 1}} \cdot \frac{{\sum_i \sum_j |s_i - s_j|}}{{2 n^2 \bar{{s}}}}$$
+
+            **Simpson evenness**: this gives the effective number of equally represented
+            {pool_by}s (the inverse Simpson index), divided by the pool size $n$ so that
+            pools with different numbers of {pool_by}s are on the same scale. This ranges
+            from 1 when the pool is perfectly balanced to $1/n$ when all reads map to one
+            {pool_by}.
+
+            $$E = \frac{{1}}{{n \sum_i s_i^2}}$$
+            """)
 
 panels = [share_panel]
 if several_barcodes:
@@ -1630,6 +1662,8 @@ pd.DataFrame(
             "linear_range_strict": chosen.strict,
             "analysis_wells_given": chosen.wells_given,
             "titer_vs_neut_standard": titer_vs_neut_standard,
+            "gini_coefficient": gini,
+            "simpson_evenness": evenness,
         }
     ]
 ).to_csv(snakemake.output.pool_summary, index=False, float_format="%.4g")

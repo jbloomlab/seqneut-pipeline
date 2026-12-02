@@ -821,7 +821,7 @@ The set of full created outputs are as follows (note only some will be tracked d
 
   - Outputs related to the analyses of library pools, if `analyze_pools` is configured:
     - `./results/pool_composition/{pool_name}_barcode_composition.csv`: for each barcode of the pool's members, including any with no reads, its mean share of the member reads over the wells the composition was read from, along with its strain, its stock, and any `addtl_viral_cols_to_show`. This is what a project aggregates to compute its own re-pooling. You should track this in the repo.
-    - `./results/pool_composition/{pool_name}_pool_summary.csv`: one row describing the pool as a whole, including `titer_vs_neut_standard` and where it came from. You should track this in the repo.
+    - `./results/pool_composition/{pool_name}_pool_summary.csv`: one row describing the pool as a whole, including `titer_vs_neut_standard` and where it came from, and how evenly the pool is balanced. You should track this in the repo.
     - `./results/pool_composition/{pool_name}_analyze_pool.html`: HTML report of the analysis. You do not need to track this as it can be rendered separately in the GitHub Pages docs as described in that section of this documentation.
 
   - HTML documentation of results is placed in `./results/docs`. This subdirectory does not need to be tracked in the GitHub repo, but can be display via GitHub Pages as described below.
