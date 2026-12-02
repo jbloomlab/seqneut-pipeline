@@ -691,8 +691,8 @@ analyze_single_well_infections:
 The keys are:
 
  - `analyze_by`: what each well was infected with, which is `strain`, `barcode`, or `stock`. Described below.
- - `miscellaneous_plates`: the plates to analyze together, which must share one `viral_library` and one `neut_standard_set`. Contamination is traced across all of them.
- - `description`: what the experiment was, shown at the top of the report.
+- `miscellaneous_plates`: the plates to analyze together, which must share one `viral_library` and one `neut_standard_set`. Contamination is traced across all of them.
+- `description`: what the experiment was, shown at the top of the report.
  - `max_other_library_frac`: flag a well when more than this fraction of its non-neutralization-standard reads are library barcodes that do not belong in it.
  - `max_unmatched_frac`: flag a well when more than this fraction of its non-neutralization-standard reads match neither the viral library nor the neutralization standard.
  - `min_parsed_reads_per_well`: flag a well with fewer parsed reads than this as `too_shallow`.
@@ -703,19 +703,71 @@ The keys are:
 
 The four thresholds only decide which wells are flagged and warned about.
 
-`analyze_by` says what each well was infected with, and so how its barcodes are counted. The `samples_csv` of every plate of the analysis names that for each well in a column of the same name, as does the viral library for each barcode. A blank in that column marks an uninfected well, which should hold only the neutralization standard. `analyze_by` is one of:
+`analyze_by` says what each well was infected with, and so how its barcodes are counted.
+The `samples_csv` of every plate of the analysis names that for each well in a column of the same name, as does the viral library for each barcode.
+A blank in that column marks an uninfected well, which should hold only the neutralization standard.
+`analyze_by` should be one of:
 
  - `strain`: the well should hold every barcode of that strain, however many there are.
  - `barcode`: the well should hold that one barcode and nothing else. Choose this when each barcode of a strain was grown as its own stock and put in its own well.
  - `stock`: the well should hold every barcode of the stock tube named in its `stock` column. This option is useful when single-barcode and multi-barcode stocks of the same strain are mixed. The viral library must have a `stock` column giving the tube of every barcode, and the barcodes of a tube must be of one strain.
 
-The output CSVs give what each well was infected with in an `expected_strain`, `expected_barcode`, or `expected_stock` column, according to the `analyze_by` of the analysis. Analyzing by barcode or stock, the composition CSV also gives that unit's strain as `expected_strain`. Where `analyze_by` is not `strain`, the samples CSV may also have a `strain` column, which is checked against the library.
+The output CSVs give what each well was infected with in an `expected_strain`, `expected_barcode`, or `expected_stock` column, according to the `analyze_by` of the analysis.
+Analyzing by barcode or stock, the composition CSV also gives that unit's strain as `expected_strain`.
+Where `analyze_by` is not `strain`, the samples CSV may also have a `strain` column, which is checked against the library.
 
-A strain, barcode, or stock can be in more than one well, of one plate or several. Each well is analyzed on its own, and material belonging elsewhere is traced to the nearest well of the plate that it belongs in. Where several of those wells are equally near, the composition CSV counts them in `top_other_unit_wells_equally_near` and the report names them all, the traced well being only one of the candidates. Material belonging only on other plates is traced to the first of its wells there, given by `top_other_unit_plate` and `top_other_unit_well`.
+A strain, barcode, or stock can be in more than one well, of one plate or several.
+Each well is analyzed on its own, and material belonging elsewhere is traced to the nearest well of the plate that it belongs in.
+Where several of those wells are equally near, the composition CSV counts them in `top_other_unit_wells_equally_near` and the report names them all, the traced well being only one of the candidates.
+Material belonging only on other plates is traced to the first of its wells there, given by `top_other_unit_plate` and `top_other_unit_well`.
 
-An optional `dilution_factor` column in the samples CSV must have the same value for every infected well of the analysis, as their titers are compared. Anything in the library that no well was infected from is reported as not assayed.
+An optional `dilution_factor` column in the samples CSV must have the same value for every infected well of the analysis, as their titers are compared.
+Anything in the library that no well was infected from is reported as not assayed.
 
-The titer of a well is its expected barcode reads divided by its neutralization-standard reads, in relative rather than infectious units. These titers should be interpreted carefully, as they assume each infection was performed in the linear range (where there is a linear relationship between the amount of input virus and the resulting spike-in normalized counts), which may not be true for every virus.
+The titer of a well is its expected barcode reads divided by its neutralization-standard reads, in relative rather than infectious units.
+These titers should be interpreted carefully, as they assume each infection was performed in the linear range (where there is a linear relationship between the amount of input virus and the resulting spike-in normalized counts), which may not be true for every virus.
+
+### analyze_pools
+
+This is an optional key that can be used to analyze library pooling experiments designed to measure and evaluate the composition of a viral library. Each entry analyzes one pooling experiment and produces a corresponding report in the *Library quality-control* section of the docs. These can be configured as follows:
+
+```yaml
+analyze_pools:
+
+  <pool_name>:
+    analyze_by: <strain, barcode, or stock>
+    miscellaneous_plates: [<plate_name>, ...]
+    description: <markdown describing the experiment>
+    # the rest are optional, shown with their defaults
+    linear_range_wells: null
+    pool_wells: {}
+    pool_members: {}
+    min_avg_barcode_count_per_well: 500
+    min_neut_standard_frac_per_well: 0.001
+    linearity_window_dilutions: 3
+    linearity_slope_tol: 0.3
+    addtl_viral_cols_to_show: []
+```
+
+The configurable keys here are:
+
+- `analyze_by`: specifies how the pooling was performed and how the resulting pool composition should be analyzed. This sets what unit is expected to be an equal share of the pool. Must be one of: `strain`, `barcode`, or `stock`. Choose `barcode` if each pooled unit was a single barcode, `strain` if each pooled unit was a strain-level rescue with one or more barcodes, or `stock` if a strain is present in more than one tube (e.g. individual barcode rescues) and you want each tube measured as its own unit. `stock` requires a `stock` column in the `viral_library` csv naming the tube of every barcode, where each tube holds a single strain.
+- `miscellaneous_plates`: specifies the name of the `miscellaneous_plates` entry containing the pool data. These entries must contain `date`, `viral_library`, `neut_standard_set`, and `samples_csv` keys. The `samples_csv` file must contain the following columns: `well`, `fastq`, `dilution_factor`, and `replicate`. Optionally, this can also contain a `pool` column that should be specified if multiple pools were run on the same physical plate.
+- `description`: a description of the experiment. This text will be shown at the top of the report document.
+- `linear_range_wells`: this sets the wells where the composition is read from and is a manual override for the automatically recommended dilution factor. This should be specified as `<plate>:<well>`, e.g. `260918_repool:D6, 260918_repool:E6`. Use with caution and only set if the automatically chosen wells are obviously bad.
+- `pool_wells`: specify which wells on the plate should be analyzed for this pool. Use this only if you have multiple pools being run on the same physical plate. This is used in conjunction with the `pool` column in the `miscellaneous_plates` samples CSV to select which wells to analyze for this pool.
+- `pool_members`: specify which strains are expected to be present in the pool. Use this only if the pool is a subpool of the full viral library. This should be specified as `<viral library column>: <value>`, e.g. `{subtype: H1N1seasonal}` and requires that the column be present in the specified `viral_library`.
+- `min_avg_barcode_count_per_well` and `min_neut_standard_frac_per_well`: well-level QC thresholds to require a minimum average barcode count and a minimum fraction of counts mapping to a neutralization standard barcode.
+- `linearity_window_dilutions`: how large a window to use when determining the linear range. By default, this considers consecutive windows of 3 dilutions.
+- `linearity_slope_tol`: set the window around the ideal slope of +1 for automatic determination of the linear range. By default, this is set to 0.3 so the first window with a slope between 0.7-1.3 is selected.
+- `addtl_viral_cols_to_show`: a list of additional columns from the `viral_library` csv to show in the report and output CSV.
+
+
+The main outputs from these pool composition analyses are:
+
+* an HTML report that can be used to evaluate the library composition and balancing as well as estimates the appropriate dilution factor at which the library is in the linear range.
+* a CSV (`./results/pool_composition/{pool}_barcode_composition.csv`) with the average share of each barcode in the pool, along with strain and stock information where applicable. This can be used in downstream re-pooling calculations if needed.
+* a CSV (`./results/pool_composition/{pool}_pool_summary.csv`) with summary information about the pool, including the estimated titer and recommended dilution factor.
 
 ## Results of running the pipeline
 The results of running the pipeline are put in the `./results/` subdirectory of your main repo.
@@ -766,6 +818,11 @@ The set of full created outputs are as follows (note only some will be tracked d
     - `./results/single_well_infections/{analysis_name}_well_composition.csv`: for each well, the reads in each category described in the report, the neutralization-standard and discarded reads, the titer, the flags, and the largest contaminant and where it came from. You should track this in the repo.
     - `./results/single_well_infections/{analysis_name}_expected_barcode_reads.csv`: for each well, the reads of each barcode it was expected to hold, to show whether all of a strain's barcodes turned up. You should track this in the repo.
     - `./results/single_well_infections/{analysis_name}_analyze_single_well_infections.html`: HTML report of the analysis. You do not need to track this as it can be rendered separately in the GitHub Pages docs as described in that section of this documentation.
+
+  - Outputs related to the analyses of library pools, if `analyze_pools` is configured:
+    - `./results/pool_composition/{pool_name}_barcode_composition.csv`: for each barcode of the pool's members, including any with no reads, its mean share of the member reads over the wells the composition was read from, along with its strain, its stock, and any `addtl_viral_cols_to_show`. This is what a project aggregates to compute its own re-pooling. You should track this in the repo.
+    - `./results/pool_composition/{pool_name}_pool_summary.csv`: one row describing the pool as a whole, including `titer_vs_neut_standard` and where it came from, and how evenly the pool is balanced. You should track this in the repo.
+    - `./results/pool_composition/{pool_name}_analyze_pool.html`: HTML report of the analysis. You do not need to track this as it can be rendered separately in the GitHub Pages docs as described in that section of this documentation.
 
   - HTML documentation of results is placed in `./results/docs`. This subdirectory does not need to be tracked in the GitHub repo, but can be display via GitHub Pages as described below.
 
