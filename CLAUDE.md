@@ -12,7 +12,7 @@ commit of that submodule; update periodically with
 
 - This pipeline is included as a git submodule by project repositories, which supply the
   `config.yml`, `Snakefile`, `data/`, and `results/` that the lab layout places at a
-  repository root; here they exist only under `test_example/`. The rules live in
+  repository root; here they exist only under `example/`. The rules live in
   `seqneut-pipeline.smk` and `funcs.smk` rather than in `rules/`; their current length is
   fine, but raise splitting them if either passes 1000 lines.
 - Maintain backward compatibility, except where breaking it is well justified by a gain in
@@ -39,22 +39,25 @@ commit of that submodule; update periodically with
 ## Working in this repo
 
 - Verify changes with the format and lint commands in the README, plus
-  `cd test_example && snakemake -n`, which catches config and DAG errors cheaply.
+  `cd example && snakemake -n`, which catches config and DAG errors cheaply.
 - A changed analysis script can be re-run on its own against the committed
-  `test_example/results`, without running the whole pipeline: copy `test_example` to a
+  `example/results`, without running the whole pipeline: copy `example` to a
   `_`-prefixed directory and run `snakemake --force <one of the rule's outputs>
   --rerun-triggers mtime`, which re-runs just that rule from results that are already
-  there. Synthesizing input CSVs this way also reaches cases the test example does not
+  there. Synthesizing input CSVs this way also reaches cases the example does not
   contain.
 - A module in `scripts/` that the analysis scripts import rather than a rule runs, which is
   the one that reads nothing from `snakemake`, is tested directly in `tests/`, with
   `pytest`.
-- Ask before running the full `test_example` pipeline: it rewrites ~500 git-tracked files
-  under `test_example/results/`, and a rerun yields small floating-point differences that
-  should not be committed. The collapsed-barcode run
-  (`--configfile config_collapse_strain_barcodes.yml`) overwrites the same results, so run
-  it in a copy of the subdirectory named `_test_example_collapsed`, which `.gitignore`
-  excludes via `_*`.
+- Ask before running the full pipeline in `example` itself: it rewrites ~500 git-tracked
+  files under `example/results/`, and a rerun yields small floating-point differences that
+  should not be committed. The integration tests (`pytest -m integration`) run it, and its
+  variants, in `_example_<scenario>` copies instead, which `.gitignore` excludes via `_*`.
+- `example/` holds only what a project using the pipeline would have. A scenario that
+  exists to test the pipeline goes in `tests/integration/`: an overlay in `overlays/` added
+  with `--configfile`, and a test marked `integration` that runs it. A synthetic plate is
+  written by its generator in `tests/integration/fastqs/`, into `example/` if one of the
+  example's own analyses reads it and under `tests/integration/` otherwise.
 
 ## Keeping Altair plots small
 

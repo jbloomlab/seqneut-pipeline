@@ -92,7 +92,7 @@ Several of of these may be of special interest to use in additional rules you de
 
 In addition, you need to create the configuration file `config.yml` and ensure it includes the appropriate configuration for `seqneut-pipeline` as described below.
 
-To track the correct files in the created results, copy the [./test_example/.gitignore](test_example/.gitignore) file to be the `.gitignore` for your main repo.
+To track the correct files in the created results, copy the [./example/.gitignore](example/.gitignore) file to be the `.gitignore` for your main repo.
 This will track key results files, but not all of the files created in `./results/`.
 
 Finally, you need to create a `conda` environment that minimally includes the packages needed to run the pipeline, which are a recent version of [snakemake](https://snakemake.readthedocs.io/) and [pandas](https://pandas.pydata.org/).
@@ -105,11 +105,11 @@ snakemake -j <n_jobs> --software-deployment-method conda
 With `--software-deployment-method conda`, the rules that count barcodes from the FASTQ files run in their own environment, [envs/count_barcodes.yml](envs/count_barcodes.yml), and every other rule runs in [environment.yml](environment.yml).
 `snakemake` reruns a rule whenever its environment changes, and counting barcodes is slow to rerun, so keeping it apart means that updating [environment.yml](environment.yml) does not rerun it.
 
-To run on a SLURM cluster with each job submitted as its own cluster job, copy the reference [profile](https://snakemake.readthedocs.io/en/stable/executing/cli.html#profiles) [./test_example/profiles/slurm/config.yaml](test_example/profiles/slurm/config.yaml) to `profiles/slurm/config.yaml` in your repo and run `snakemake --profile profiles/slurm`; the `slurm` executor's plugin is in [environment.yml](environment.yml). The profile's `default-resources` cover your own rules and the pipeline's, except those that declare their own `resources` in [seqneut-pipeline.smk](seqneut-pipeline.smk); override those with `set-resources` in your profile if your project needs more.
+To run on a SLURM cluster with each job submitted as its own cluster job, copy the reference [profile](https://snakemake.readthedocs.io/en/stable/executing/cli.html#profiles) [./example/profiles/slurm/config.yaml](example/profiles/slurm/config.yaml) to `profiles/slurm/config.yaml` in your repo and run `snakemake --profile profiles/slurm`; the `slurm` executor's plugin is in [environment.yml](environment.yml). The profile's `default-resources` cover your own rules and the pipeline's, except those that declare their own `resources` in [seqneut-pipeline.smk](seqneut-pipeline.smk); override those with `set-resources` in your profile if your project needs more.
 
 ## Configuring the pipeline
 The configuration for the pipeline is in a file called `config.yml`.
-An example configuration file is in [./test_example/config.yml](test_example/config.yml) (although some of the QC thresholds are set more leniently to make the test example work for small data as described in the comments in that YAML).
+An example configuration file is in [./example/config.yml](example/config.yml) (although some of the QC thresholds are set more leniently to make the example work for small data as described in the comments in that YAML).
 
 Below we describe the required keys in this YAML file (you can also add additional information specific to your repo, but we advise adding comments in the YAML to separate project-specific and `seqneut-pipeline` configuration).
 For background on YAML format, including on the anchor (`&`) and merge (`<<: *`) operators that can be helpful to simplify the YAML file, see [here](https://spacelift.io/blog/yaml) and [here](https://ktomk.github.io/writing/yaml-anchor-alias-and-merge-key.html).
@@ -133,7 +133,7 @@ addtl_config_files:
   - data/config/miscellaneous_plates.yml
 ```
 
-In this case, the configuration read by the pipeline will be the union of the configuration in `config.yml` and in the other YAML files listed under `addtl_config_files`, as [./test_example/config.yml](test_example/config.yml) does.
+In this case, the configuration read by the pipeline will be the union of the configuration in `config.yml` and in the other YAML files listed under `addtl_config_files`, as [./example/config.yml](example/config.yml) does.
 We suggest putting these files in `./data/config/`, but they can be anywhere; their paths are relative to the top-level repo.
 Note that an error will be raised if any top-level keys are duplicated across configuration files, so each top-level key comes from exactly one file.
 Any `--config` or `--configfile` overrides on the command line still take precedence over all of these files.
@@ -197,7 +197,7 @@ viral_library_validations:
       barcode: {nulls: false, unique: barcode, matches: ['^[ACGT]{16}$']}
       strain: {nulls: false, matches: ['^\S+$']}
 ```
-Where several libraries share their checks, write the entry once and give it a YAML anchor, as [./test_example/config.yml](test_example/config.yml) does.
+Where several libraries share their checks, write the entry once and give it a YAML anchor, as [./example/config.yml](example/config.yml) does.
 
 A column entry may have the following keys, of which only `nulls` is required:
 
@@ -771,7 +771,7 @@ The main outputs from these pool composition analyses are:
 
 ## Results of running the pipeline
 The results of running the pipeline are put in the `./results/` subdirectory of your main repo.
-We recommend using the `.gitignore` file in [./test_example/.gitignore](test_example/.gitignore) in your main repo to only track key results in your GitHub repo.
+We recommend using the `.gitignore` file in [./example/.gitignore](example/.gitignore) in your main repo to only track key results in your GitHub repo.
 The key results if the pipeline runs to completion are in `./results/aggregated_titers/titers_{group}.csv` for each group of sera.
 The set of full created outputs are as follows (note only some will be tracked depending on your `.gitignore`):
 
@@ -873,7 +873,7 @@ To render this documentation, use the following steps:
      
   3. Setup GitHub Pages (which is found under *Pages* in *Settings*) to serve from the *gh-pages* branch and the `/root` folder.
 
-  4. The documentation will then be at a site named `https://<username>.github.io/<repo>`; for instance the documentation for the test example for this pipeline is at [https://jbloomlab.github.io/seqneut-pipeline/](https://jbloomlab.github.io/seqneut-pipeline/).
+  4. The documentation will then be at a site named `https://<username>.github.io/<repo>`; for instance the documentation for the example for this pipeline is at [https://jbloomlab.github.io/seqneut-pipeline/](https://jbloomlab.github.io/seqneut-pipeline/).
 
 If you want to add additional HTML files to the docs, specify a dict in the top-level `Snakefile` with the name `add_htmls_to_docs` like this:
 ```
@@ -892,10 +892,10 @@ Every file the docs collect is copied into `./results/docs` by its base name, so
 
 These files are added to the docs even for a project with no `plates`, in which case the docs contain only them, as the other sections all describe the plates.
 
-## Test example and testing via GitHub Actions
-The [./test_example](test_example) subdirectory contains a small test example that illustrates use of the pipeline.
+## Example and testing via GitHub Actions
+The [./example](example) subdirectory is a small project that illustrates use of the pipeline; see its [README](example/README.md).
 
-The code is tested by running this example, as well as formatted with [black](https://github.com/psf/black) and [snakefmt](https://github.com/snakemake/snakefmt), linted with [ruff](https://github.com/astral-sh/ruff) and [snakemake --lint](https://snakemake.readthedocs.io/en/stable/snakefiles/best_practices.html), and tested with [pytest](https://docs.pytest.org/) via the GitHub Action specified in [.github/workflows/test.yaml](.github/workflows/test.yaml).
+The code is tested by running this example with the integration tests in [./tests/integration](tests/integration), which also add edge cases and variants to it (see their [README](tests/integration/README.md)), as well as formatted with [black](https://github.com/psf/black) and [snakefmt](https://github.com/snakemake/snakefmt), linted with [ruff](https://github.com/astral-sh/ruff) and [snakemake --lint](https://snakemake.readthedocs.io/en/stable/snakefiles/best_practices.html), and tested with [pytest](https://docs.pytest.org/) via the GitHub Action specified in [.github/workflows/test.yaml](.github/workflows/test.yaml).
 
 To manually run formatting and linting:
 ```bash
@@ -905,10 +905,13 @@ snakefmt .
 
 # Lint code
 ruff check .
-cd test_example && snakemake --lint && cd ..
+cd example && snakemake --lint && cd ..
 
 # Run tests of the code shared with the projects that include this pipeline
 pytest
+
+# Run the pipeline on the example and check what it gives, which takes a while
+pytest -m integration
 ```
 
 ## Further developing the pipeline

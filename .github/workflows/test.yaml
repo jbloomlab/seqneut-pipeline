@@ -45,118 +45,26 @@ jobs:
         run: snakefmt --check .
 
       - name: test code with pytest
+        # leaves out the integration tests, which run the pipeline and are a step of their own
         shell: bash -el {0}
         run: pytest
 
       - name: lint snakemake files with snakemake --lint
         shell: bash -el {0}
-        run: cd test_example && snakemake --lint && cd ..
+        run: cd example && snakemake --lint && cd ..
 
-      - name: run pipeline on test example
+      - name: run the pipeline on the example and check what it gives
+        # the integration tests run each scenario in its own `_example_*` copy of the example
         shell: bash -el {0}
-        run: >
-          cd test_example
-          && rm -rf results
-          && snakemake --software-deployment-method conda -j 2
-          && cd ..
-
-      - name: test titers as expected
-        shell: bash -el {0}
-        run: cd test_example && python test_titers_as_expected.py && cd ..
-
-      - name: test single-well analyses as expected
-        # the synthetic single-well plates plant a known answer in every well
-        shell: bash -el {0}
-        run: cd test_example && python test_single_well_as_expected.py && cd ..
-
-      - name: test pool analyses as expected
-        # the synthetic pool plates plant a known composition and linear range
-        shell: bash -el {0}
-        run: cd test_example && python test_pool_as_expected.py && cd ..
-
-      - name: test the viral libraries were validated
-        shell: bash -el {0}
-        run: >
-          cd test_example
-          && test -f results/validate_viral_library/H3N2_lib2023_Kikawa_validation.txt
-          && grep -q "110 barcodes for 36 strains"
-          results/validate_viral_library/pdmH1N1_lib2023_loes_validation.txt
-          && cd ..
-
-      - name: run pipeline on test example collapsing strain barcodes
-        # in a copy of the test example so the results of the run above are kept
-        shell: bash -el {0}
-        run: >
-          cp -a test_example _test_example_collapsed
-          && cd _test_example_collapsed
-          && rm -rf results
-          && snakemake --software-deployment-method conda -j 2
-          --configfile config_collapse_strain_barcodes.yml
-          && python test_titers_as_expected.py
-          expected_titers_for_test_collapse_strain_barcodes.csv
-          && python test_pool_as_expected.py
-          && cd ..
-
-      - name: run pipeline on test example with no plates
-        # in a copy of the test example so the results of the runs above are kept. A
-        # project with no `plates` just counts barcodes for its `miscellaneous_plates`,
-        # and its docs then hold only the HTMLs added with `add_htmls_to_docs` and none of
-        # the sections that describe plates.
-        shell: bash -el {0}
-        run: >
-          cp -a test_example _test_example_no_plates
-          && cd _test_example_no_plates
-          && rm -rf results
-          && snakemake --software-deployment-method conda -j 2
-          --configfile config_no_plates.yml
-          && test -f results/docs/example_html.html
-          && grep -q "Example HTML file" results/docs/index.html
-          && ! grep -q "Titers for all sera" results/docs/index.html
-          && ! grep -q "Per-plate counts and curve fits" results/docs/index.html
-          && ! grep -q "quality control" results/docs/index.html
-          && cd ..
-
-      - name: run pipeline on test example with a viral library that fails validation
-        # `viral_library_validations` exists to stop a run on a library that does not meet
-        # it, so the failure is tested as well as the success. Just the one validation is
-        # requested, with one job, so that which log the run leaves behind does not depend
-        # on the order `snakemake` happens to schedule jobs in. The assertion is on the
-        # log, as `snakemake` deletes a failed job's output but keeps its log.
-        shell: bash -el {0}
-        run: >
-          cp -a test_example _test_example_bad_viral_library
-          && cd _test_example_bad_viral_library
-          && rm -rf results
-          && ! snakemake --software-deployment-method conda -j 1
-          --configfile config_bad_viral_library.yml
-          -- results/validate_viral_library/pdmH1N1_lib2023_loes_validation.txt
-          && ! test -f results/validate_viral_library/pdmH1N1_lib2023_loes_validation.txt
-          && grep -q "FAIL  .barcode. matches"
-          results/logs/validate_viral_library_pdmH1N1_lib2023_loes.txt
-          && grep -q "OK   .strain. matches"
-          results/logs/validate_viral_library_pdmH1N1_lib2023_loes.txt
-          && cd ..
-
-      - name: dry-run test example with a top-level key repeated across config files
-        # a key in both `config.yml` and one of its `addtl_config_files` is an error
-        shell: bash -el {0}
-        run: >
-          cp -a test_example _test_example_duplicate_config_key
-          && cd _test_example_duplicate_config_key
-          && echo "curve_display_method: svg" >> data/config/miscellaneous_plates.yml
-          && ! snakemake -n > snakemake_dryrun.txt 2>&1
-          && grep -q "key 'curve_display_method' is in both config.yml and" snakemake_dryrun.txt
-          && cd ..
+        run: pytest -m integration
 
       - name: upload results in case of error
         uses: actions/upload-artifact@v7
-        if: failure()
+        # also on cancellation, which is how a run reaching the job's timeout ends
+        if: failure() || cancelled()
         with:
           name: results
           path: |
-            test_example/results
-            _test_example_collapsed/results
-            _test_example_no_plates/results
-            _test_example_bad_viral_library/results
-            _test_example_duplicate_config_key/snakemake_dryrun.txt
+            _example_*/results
+            _example_*/snakemake_output.txt
           retention-days: 7
