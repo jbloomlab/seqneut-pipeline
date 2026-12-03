@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## version 10.0.0 (unreleased)
+## version 10.0.0
 - Add an optional `analyze_single_well_infections` key that analyzes miscellaneous plates whose wells were each infected with a single virus of the library, as a QC check on the viral stocks. For each well it reports library barcodes that do not belong there and the nearest well they could have come from, unmatched barcodes, whether every expected barcode turned up, and a rough titer. Each analysis is a page of the docs under *Library quality-control* and writes two CSVs to `./results/single_well_infections/`; see the README. Added because projects carried their own version of this analysis, which is better modularized in the pipeline.
 
 - Add an optional `analyze_pools` key that analyzes miscellaneous plates infected with a library pool over a serial dilution, measuring how much of the pool each unit of the library contributes. It estimates the linear range for the pool and recommends a dilution factor. Each analysis is a page of the docs under *Library quality-control* and writes two CSVs to `./results/pool_composition/`; see the README.
@@ -12,8 +12,6 @@
 - A report's errors are now drawn in red where its warnings are amber, an error being something the report could not do rather than something to look at, and a warning takes an optional `level`. A warning's note is rendered as markdown, so a note can write a column name as code or emphasize a phrase.
 
 - The test example is now `./example/`, a small project to read and copy, holding one analysis of each kind. The reference `.gitignore` and SLURM profile a project copies are now `./example/.gitignore` and `./example/profiles/slurm/config.yaml`.
-
-- This is a major version because a project with its own rule named `analyze_single_well_infections` or `analyze_pool` has to delete it in the same commit that bumps this submodule, as `snakemake` will not parse two rules of the same name, and a configuration that already has an `analyze_single_well_infections`, `analyze_pools`, or `discarded_barcodes` key in some other format now fails validation. A project whose own rules write to `./results/pool_composition/` also has to rename those outputs, which the pipeline now writes.
 
 #### version 9.4.1
 - Update to latest `bloomlab-coding-standards` submodule.
