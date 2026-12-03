@@ -1,0 +1,105 @@
+# === Overrides adding the edge-case plates and analyses to the example ==================
+
+# Adds to the example the synthetic plates and analyses that exercise what the example's
+# own single-well and pool analyses do not: the other `analyze_by` units, a pool selected
+# from a plate by a column, and pools that are read only when told where to or not at all.
+# The plates are written by the generators in `../fastqs/`, with their answers.
+#
+# Paths are relative to the run directory, a copy of `example` beside it at the root of
+# the repository. A YAML anchor cannot refer to one in another file, so the plate defaults
+# and the thresholds are restated here; the thresholds are at their defaults, which
+# `tests/test_config_defaults.py` checks.
+
+miscellaneous_plates:
+  single_well_plate_3: &single_well_plate
+    date: 2023-08-02
+    viral_library: pdmH1N1_lib2023_loes
+    neut_standard_set: loes2023
+    samples_csv: ../tests/integration/data/miscellaneous_plates/single_well_plate_3.csv
+    illumina_barcode_parser_params:
+      upstream2: GCTACA
+      upstream2_mismatch: 1
+  single_well_plate_4:
+    <<: *single_well_plate
+    samples_csv: ../tests/integration/data/miscellaneous_plates/single_well_plate_4.csv
+
+  # The first holds a pool that saturates at its concentrated end and then responds to
+  # dilution; the second never clearly responds, so its wells have to be named.
+  pool_plate_2: &pool_plate
+    date: 2023-08-03
+    viral_library: pool_library
+    neut_standard_set: loes2023
+    samples_csv: ../tests/integration/data/miscellaneous_plates/pool_plate_2.csv
+    illumina_barcode_parser_params:
+      upstream2: GCTACA
+      upstream2_mismatch: 1
+  pool_plate_3:
+    <<: *pool_plate
+    samples_csv: ../tests/integration/data/miscellaneous_plates/pool_plate_3.csv
+
+analyze_single_well_infections:
+  single_well_barcodes:
+    analyze_by: barcode
+    miscellaneous_plates: [single_well_plate_3]
+    description: |
+      A synthetic plate of one barcode per well, two wells of which hold barcodes that
+      share a tube, the second holding some of the first's. Analyzing by barcode ignores
+      the tube, so that sibling is unexpected material here.
+    # charted with the wells along `x`, so that both orientations are exercised
+    strain_axis: x
+    <<: &single_well_flag_thresholds
+      max_other_library_frac: 0.005
+      max_unmatched_frac: 0.02
+      min_parsed_reads_per_well: 1000
+      min_neut_standard_reads_for_titer: 100
+  single_well_stocks:
+    analyze_by: stock
+    miscellaneous_plates: [single_well_plate_4]
+    description: |
+      A synthetic plate of one tube per well: two wells are infected from a tube holding
+      two barcodes, and another from a second tube of the same strain.
+    <<: *single_well_flag_thresholds
+
+analyze_pools:
+  pool_subgroup_by_stock:
+    analyze_by: stock
+    miscellaneous_plates: [pool_plate_2]
+    description: |
+      A synthetic pool of just the `group_a` strains, measured per stock: one strain is
+      held as two tubes that differ severalfold, which is what the divergence warning is
+      for. Some reads come from a strain the pool was not made from.
+    <<: &pool_thresholds
+      min_avg_barcode_count_per_well: 500
+      min_neut_standard_frac_per_well: 0.001
+      linearity_window_dilutions: 3
+      linearity_slope_tol: 0.3
+    # this plate names the pool of each well, as a plate holding several pools must
+    pool_wells:
+      pool: subgroup_pool
+    pool_members:
+      subgroup: group_a
+    addtl_viral_cols_to_show: [subgroup, passage_history]
+
+  pool_no_linear_range:
+    analyze_by: barcode
+    miscellaneous_plates: [pool_plate_3]
+    description: |
+      A synthetic pool whose counts never fall as it is diluted, so no window of dilutions is
+      within tolerance of the ideal slope. It is read only because `linear_range_wells` names
+      the wells to use, and reports no titer, as there is no fit over those wells to take one
+      from. Its wells are named without their plate, which a single-plate pool allows.
+    <<: *pool_thresholds
+    # a bare well name, which a pool measured from one plate allows: with several plates a
+    # well is named `<plate>:<well>`, the plates of a pool naming their wells alike
+    linear_range_wells: ["A3", "B3"]
+
+  pool_not_measured:
+    analyze_by: stock
+    miscellaneous_plates: [pool_plate_3]
+    description: |
+      The same synthetic pool as `pool_no_linear_range`, with no `linear_range_wells` to
+      read it from anyway, so the analysis reports the error and stops: it gives no
+      recommended dilution, no composition and no titer. Analyzed by stock, so that the
+      composition CSV it writes with no rows still carries the stock columns.
+    <<: *pool_thresholds
+    addtl_viral_cols_to_show: [subgroup]

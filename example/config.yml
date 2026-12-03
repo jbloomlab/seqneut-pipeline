@@ -1,0 +1,118 @@
+# === Analysis configuration file ======================================================
+
+
+# --- Configuration for `seqneut-pipeline` ---------------------------------------------
+
+# where the pipeline is: "../" here, usually "seqneut-pipeline" in a project using it as
+# a submodule
+seqneut-pipeline: ../
+
+# a description of your project, which heads the docs
+description: |
+  # Example for [seqneut-pipeline](https://github.com/jbloomlab/seqneut-pipeline)
+  This is a small example, created by subsetting a real experiment dataset and adding
+  synthetic plates for the library quality-control analyses.
+
+  See [https://github.com/jbloomlab/seqneut-pipeline](https://github.com/jbloomlab/seqneut-pipeline)
+  for the computer code and underlying numerical data.
+
+  See [here](https://github.com/jbloomlab/seqneut-pipeline/graphs/contributors) for a
+  list of all contributors to the pipeline.
+
+viral_libraries:
+  # the library the pool plates are made from
+  pool_library: data/viral_libraries/pool_library.csv
+  pdmH1N1_lib2023_loes: data/viral_libraries/pdmH1N1_lib2023_loes.csv
+  H3N2_lib2023_Kikawa: data/viral_libraries/2023_H3N2_Kikawa.csv
+  pdmH1N1_lib2023_loes_final: data/viral_libraries/pdmH1N1_lib2023_loes_final.csv
+
+# Optional checks on the columns of each library in `viral_libraries`. `stock` is not
+# checked, as it describes the tube rather than the strain or the barcode.
+viral_library_validations:
+  # this library also has per-strain columns, which are checked too
+  pool_library:
+    columns:
+      barcode: {nulls: false, unique: barcode, matches: ['^[ACGT]{16}$']}
+      strain: {nulls: false, matches: ['^\S+$']}
+      subgroup: {nulls: false}
+      passage_history: {nulls: false}
+  pdmH1N1_lib2023_loes: &library_validations
+    columns:
+      # uppercase, so that the uniqueness check, which compares exact strings, catches a
+      # barcode repeated in another case
+      barcode: {nulls: false, unique: barcode, matches: ['^[ACGT]{16}$']}
+      strain: {nulls: false, matches: ['^\S+$']}
+  H3N2_lib2023_Kikawa: *library_validations
+  pdmH1N1_lib2023_loes_final: *library_validations
+
+viral_strain_plot_order: data/viral_strain_plot_order.csv
+
+curve_display_method: svg  # {svg, pdf, png8}; svg best resolution, png8 smallest
+
+neut_standard_sets:
+  loes2023: data/neut_standard_sets/loes2023_neut_standards.csv
+
+illumina_barcode_parser_params:
+  upstream: CTCCCTACAATGTCGGATTTGTATTTAATAG
+  downstream: ''
+  minq: 20
+  upstream_mismatch: 4
+  bc_orientation: R2
+
+# `plates` and `miscellaneous_plates` are long, so they are in their own files
+addtl_config_files:
+  - data/config/plates.yml
+  - data/config/miscellaneous_plates.yml
+
+default_serum_titer_as: midpoint  # can be "midpoint" or "nt50"
+
+default_serum_qc_thresholds: &default_serum_qc_thresholds
+  min_replicates: 2
+  max_fold_change_from_median: 3
+  viruses_ignore_qc: []
+
+sera_override_defaults:
+  serum:
+    M099d30:
+      qc_thresholds:
+        <<: *default_serum_qc_thresholds
+        viruses_ignore_qc:
+          - A/Belgium/H0017/2022
+    Y044d30:
+      qc_thresholds:
+        <<: *default_serum_qc_thresholds
+        max_fold_change_from_median: 4
+      titer_as: nt50
+
+# Barcodes spiked into every well, each with its reason, which the single-well and pool
+# analyses set aside.
+discarded_barcodes:
+  GGCAGATTTTCATATT: made up for this example
+
+# Analyses of the miscellaneous plates, each reported on one page of the docs.
+analyze_single_well_infections:
+  single_well_strains:
+    analyze_by: strain  # the samples CSVs name a strain per well in a `strain` column
+    miscellaneous_plates: [single_well_plate_1, single_well_plate_2]
+    description: |
+      Plates infected with one strain per well, to check each viral stock for material
+      that does not belong in it before the strains are pooled.
+    final_viral_library: pdmH1N1_lib2023_loes_final
+    # the thresholds wells are flagged by, here at their defaults
+    max_other_library_frac: 0.005
+    max_unmatched_frac: 0.02
+    min_parsed_reads_per_well: 1000
+    min_neut_standard_reads_for_titer: 100
+
+analyze_pools:
+  pool_whole_library:
+    analyze_by: strain
+    miscellaneous_plates: [pool_plate_1]
+    description: |
+      A pool of the whole library infected over a serial dilution, to measure how evenly
+      the strains are represented and at what dilution to use the pool.
+    # the thresholds wells and dilution windows are judged by, here at their defaults
+    min_avg_barcode_count_per_well: 500
+    min_neut_standard_frac_per_well: 0.001
+    linearity_window_dilutions: 3
+    linearity_slope_tol: 0.3

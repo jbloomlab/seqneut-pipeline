@@ -1,13 +1,13 @@
-"""Tests that ``test_example/config.yml`` restates the optional keys' actual defaults.
+"""Tests that the example's configuration restates the optional keys' actual defaults.
 
-The example configuration spells out the thresholds of
-``analyze_single_well_infections`` and ``analyze_pools`` at the values they default to,
-so that someone copying it can see which keys are theirs to tune. That makes the example
-a second copy of values ``funcs.smk`` already holds, and a copy that nothing reads: an
-entry giving a key its default is indistinguishable from one that leaves the key out. So
-a default changed in ``funcs.smk`` would leave the example quietly showing the old value,
-looking like a project that had set it deliberately. These tests are what makes the two
-agree.
+The example configuration spells out the thresholds of ``analyze_single_well_infections``
+and ``analyze_pools`` at the values they default to, so that someone copying it can see
+which keys are theirs to tune. The edge-case overlay the integration tests add to it does
+the same, as its generator reads them to write the expected answers. That makes each a
+second copy of values ``funcs.smk`` already holds, and a copy that nothing reads: an entry
+giving a key its default is indistinguishable from one that leaves the key out. So a
+default changed in ``funcs.smk`` would leave them quietly showing the old value, looking
+like a project that had set it deliberately. These tests are what makes them agree.
 
 The defaults are read back out of ``process_single_well_infections`` and
 ``process_analyze_pools`` rather than off the ``defaults`` dicts they apply, so that what
@@ -50,13 +50,20 @@ def example_config():
     plain update.
 
     """
-    example = REPO / "test_example"
+    example = REPO / "example"
     with open(example / "config.yml") as f:
         config = yaml.safe_load(f)
     for addtl in config["addtl_config_files"]:
         with open(example / addtl) as f:
             config.update(yaml.safe_load(f))
     return config
+
+
+@pytest.fixture(scope="module")
+def edge_cases_config():
+    """The overlay the integration tests add to the example, with analyses of its own."""
+    with open(REPO / "tests/integration/overlays/edge_cases.yml") as f:
+        return yaml.safe_load(f)
 
 
 @pytest.fixture(scope="module")
@@ -80,8 +87,8 @@ def funcs_smk(example_config):
 
 
 @pytest.fixture(scope="module")
-def misc_plates(example_config):
-    """The example's plates, in the shape the ``process_`` functions take them in.
+def misc_plates(example_config, edge_cases_config):
+    """The plates of the example and the overlay, in the shape ``process_`` functions take.
 
     Built here rather than through ``process_miscellaneous_plates``, which reads each
     plate's samples CSV for its wells; only the library, the standard set and the date are
@@ -94,7 +101,8 @@ def misc_plates(example_config):
             "neut_standard_set": d["neut_standard_set"],
             "date": str(d["date"]) if d.get("date") else None,
         }
-        for (plate, d) in example_config["miscellaneous_plates"].items()
+        for config in [example_config, edge_cases_config]
+        for (plate, d) in config["miscellaneous_plates"].items()
     }
 
 
@@ -130,6 +138,7 @@ def defaults_of(process, section, misc_plates, required):
 )
 def test_example_restates_defaults(
     example_config,
+    edge_cases_config,
     funcs_smk,
     misc_plates,
     section_key,
@@ -137,13 +146,15 @@ def test_example_restates_defaults(
     required,
     thresholds,
 ):
-    """Every threshold the example states equals the default it is meant to show."""
-    section = example_config[section_key]
-    defaults = defaults_of(funcs_smk[process_name], section, misc_plates, required)
+    """Every threshold the example and the overlay state equals its default."""
+    defaults = defaults_of(
+        funcs_smk[process_name], example_config[section_key], misc_plates, required
+    )
     assert set(thresholds).issubset(defaults), (
         f"{sorted(set(thresholds) - set(defaults))} are not optional keys of "
         f"{section_key}, so the example cannot be showing their defaults"
     )
+    section = {**example_config[section_key], **edge_cases_config[section_key]}
     for name, entry in section.items():
         for key in thresholds:
             assert key in entry, (
@@ -183,3 +194,28 @@ def test_pool_linearity_defaults_match_pool_funcs(
             f"the {config_key!r} default is {defaults[config_key]!r} but "
             f"`pool_funcs.{constant}` is {getattr(pool_funcs, constant)!r}"
         )
+
+
+def test_edge_cases_plates_match_example(example_config, edge_cases_config):
+    """The overlay's plates restate the example's plates of their kind.
+
+    A YAML anchor cannot reach across files, so the overlay repeats the plate settings of
+    the example's single-well and pool plates. A plate's kind is its name less its number.
+
+    """
+    example_plates = example_config["miscellaneous_plates"]
+    for plate, d in edge_cases_config["miscellaneous_plates"].items():
+        kind = plate.rsplit("_", 1)[0]
+        likes = [p for p in example_plates if p.rsplit("_", 1)[0] == kind]
+        assert likes, f"the example has no plate of the kind of overlay plate {plate!r}"
+        for like in likes:
+            for key in [
+                "date",
+                "viral_library",
+                "neut_standard_set",
+                "illumina_barcode_parser_params",
+            ]:
+                assert d[key] == example_plates[like][key], (
+                    f"overlay plate {plate!r} has {key}: {d[key]!r}, but the example's "
+                    f"{like!r} has {example_plates[like][key]!r}"
+                )

@@ -22,8 +22,9 @@ builtins = [
     "snakemake",  # may appear undefined as passed to scripts via `Snakefile`
 ]
 
-# `./tests` holds the tests of the code this pipeline shares with the projects that
-# include it. `test_example/test_titers_as_expected.py` is not among them: it is a script
-# run from within `test_example` after the pipeline has been run there.
+# The integration tests run the whole pipeline on the example, which takes long enough that
+# a plain `pytest` leaves them out; run them with `pytest -m integration`.
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = '-m "not integration"'
+markers = ["integration: runs the pipeline on the example with `snakemake`"]
