@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Composition of library pool pool_whole_library</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<style>
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  line-height: 1.5;
+  margin: 0 auto;
+  max-width: 80em;
+  padding: 1.5em;
+}
+h1, h2, h3 { line-height: 1.25; }
+code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+code { background: #f4f4f4; border-radius: 3px; padding: 0.1em 0.3em; }
+pre { background: #f4f4f4; border-radius: 4px; overflow-x: auto; padding: 0.6em 0.8em; }
+pre code { background: none; padding: 0; }
+/* a chart is drawn at its natural size, so a wide one scrolls rather than being clipped */
+.chart-block { margin: 1em 0; overflow-x: auto; }
+.scroll-box {
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  margin: 1em 0;
+  max-height: 80vh;
+  overflow: auto;
+}
+.scroll-box table { border-collapse: collapse; font-size: 0.85em; }
+.scroll-box th, .scroll-box td {
+  border-bottom: 1px solid #eee;
+  padding: 0.25em 0.6em;
+  text-align: right;
+  white-space: nowrap;
+}
+.scroll-box th { background: #fafafa; position: sticky; top: 0; }
+</style>
+</head>
+<body>
+<h1>Composition of library pool pool_whole_library</h1>
+<style>
+:root { --sidebar-width: 15rem; }
+body { margin: 0 auto 0 var(--sidebar-width); }
+nav.sidebar {
+  background: #fafafa; border-right: 1px solid #ddd; bottom: 0; box-sizing: border-box;
+  font-size: 0.9rem; left: 0; overflow-y: auto; padding: 1.5rem 1rem; position: fixed;
+  top: 0; width: var(--sidebar-width);
+}
+nav.sidebar a.home {
+  border: 1px solid #ccc; border-radius: 4px; display: inline-block; margin-bottom: 1.2em;
+  padding: 0.25em 0.7em;
+}
+nav.sidebar a.home:hover { background: #eee; text-decoration: none; }
+nav.sidebar .contents {
+  border-bottom: 1px solid #ddd; color: #666; font-size: 0.85em; font-weight: 600;
+  letter-spacing: 0.06em; margin: 0 0 0.6em; padding-bottom: 0.2em;
+  text-transform: uppercase;
+}
+nav.sidebar ul { list-style: none; margin: 0.2em 0; padding-left: 0; }
+nav.sidebar a { color: #245; display: block; padding: 0.16em 0; text-decoration: none; }
+nav.sidebar a:hover { text-decoration: underline; }
+nav.sidebar a.active { color: #111; font-weight: 600; }
+@media (max-width: 60em) {
+  :root { --sidebar-width: 0px; }
+  body { margin: 0 auto; }
+  nav.sidebar {
+    border: 1px solid #ddd; border-radius: 4px; max-height: 40vh; position: static;
+    width: auto;
+  }
+}
+</style><nav class="sidebar"><a class="home" href="index.html">&larr; All results</a><p class="contents">Contents</p><ul><li><a href="#overview">Overview</a></li><li><a href="#experimental-summary">Experimental summary</a></li><li><a href="#read-level-qc">Read level QC</a></li><li><a href="#well-level-qc">Well level QC</a></li><li><a href="#identifying-the-linear-range">Identifying the linear range</a></li><li><a href="#pool-level-qc">Pool level QC</a></li><li><a href="#pool-composition">Pool composition</a></li></ul></nav>
+<style>
+.scroll-box td { border-right: 1px solid #ddd; }
+.scroll-box td:last-child { border-right: none; }
+.scroll-box th {
+  border-right: none; box-shadow: inset -1px 0 #ddd, inset 0 -1px #ddd; vertical-align: bottom;
+}
+.scroll-box th:last-child { box-shadow: inset 0 -1px #ddd; }
+.scroll-box th .head {
+  margin-left: auto; max-width: 7em; min-width: min-content; white-space: normal;
+}
+.scroll-box thead.grouped { position: sticky; top: 0; z-index: 1; }
+.scroll-box thead.grouped th { position: static; }
+.scroll-box, .chart-block {
+  max-width: calc(100vw - var(--sidebar-width) - 3em); width: fit-content;
+}
+@media (max-width: 60em) {
+  .scroll-box, .chart-block { max-width: calc((100vw + 100%) / 2 - 1.5em); }
+}
+</style>
+<div class="md-block"><p>This document analyzes the pooling experiment - pool_whole_library. In these experiments a pool of
+individual strains is made and then infected on cells over a serial dilution. This
+was performed here on the miscellaneous
+plate
+<code>pool_plate_1</code> from 2023-08-03. There are several goals with this
+analysis:</p>
+<ul>
+<li>to verify that the pool contains all intended viral strains</li>
+<li>to assess how evenly the included viral strains are balanced in this pool</li>
+<li>to determine the dilutions over which the pool is in the linear range and recommend
+   a dilution factor for future experiments that use this pool</li>
+</ul>
+<p>This analysis outputs two CSV files containing the information needed for downstream
+analyses:</p>
+<ul>
+<li><code>./results/pool_composition/pool_whole_library_barcode_composition.csv</code>: contains the average
+   share of each barcode in the pool, along with strain and stock information where
+   applicable. This can be used for re-pooling calculations.</li>
+<li><code>./results/pool_composition/pool_whole_library_pool_summary.csv</code>: contains summary
+   information about the pool, notably the estimated titer and recommended dilution
+   factor.</li>
+</ul>
+<p>The plots in the report below are interactive: mouse over for details.</p>
+<h2 id="overview">Overview</h2></div>
+<div class="md-block"><p>A pool of the whole library infected over a serial dilution, to measure how evenly
+the strains are represented and at what dilution to use the pool.</p></div>
+<div class="md-block"><h2 id="experimental-summary">Experimental summary</h2>
+<p>The tiles below summarize key experimental parameters.</p></div>
+<div style="display: flex; flex-wrap: wrap; gap: 0.6em; margin: 1em 0 0.4em"><div style="border: 1px solid #ddd; border-radius: 6px; min-width: 6em; padding: 0.5em 1em; text-align: center"><div style="font-size: 1.6em; font-weight: bold">2</div><div style="color: #555; font-size: 0.85em">replicates</div></div><div style="border: 1px solid #ddd; border-radius: 6px; min-width: 6em; padding: 0.5em 1em; text-align: center"><div style="font-size: 1.6em; font-weight: bold">5</div><div style="color: #555; font-size: 0.85em">dilutions</div></div><div style="border: 1px solid #ddd; border-radius: 6px; min-width: 6em; padding: 0.5em 1em; text-align: center"><div style="font-size: 1.6em; font-weight: bold">6 / 6</div><div style="color: #555; font-size: 0.85em">strains pooled</div></div><div style="border: 1px solid #ddd; border-radius: 6px; min-width: 6em; padding: 0.5em 1em; text-align: center"><div style="font-size: 1.6em; font-weight: bold">8 / 8</div><div style="color: #555; font-size: 0.85em">barcodes pooled</div></div></div><p>Viral library: pool_library.csv<br>Pooled by: strain</p>
+<style>
+details.notes { border-left: 4px solid #ddd; margin: 0.6em 0; padding: 0.2em 0.8em; }
+details.notes summary { color: #0366d6; cursor: pointer; list-style: none; }
+details.notes summary::-webkit-details-marker { display: none; }
+details.notes summary::before { content: "\25B8  "; }
+details.notes[open] summary::before { content: "\25BE  "; }
+</style><details class="notes"><summary>What is the difference between strains, barcodes, and stocks?</summary>
+<div class="md-block"><ul>
+<li><strong>barcode</strong>: the base unit of sequence-based counting.</li>
+<li><strong>strain</strong>: a viral strain in the library. Each strain carries one or more
+  barcodes.</li>
+<li><strong>stock</strong>: a physical tube of virus from the library. Each stock contains a
+  single strain, but may carry several of that strain's barcodes if they were
+  rescued together. Useful when you have a mix of individual barcode rescues and
+  combined barcode rescues for some strains.</li>
+</ul></div>
+</details>
+
+<div class="md-block"><h2 id="read-level-qc">Read level QC</h2>
+<p>Every sequencing read gets assigned to one of the "fate" categories below. This can be
+used to identify if something went wrong in the sequencing or parsing of the barcodes.</p></div>
+<div class="chart-block">
+<style>
+  #chart_1.vega-embed {
+    width: 100%;
+    display: flex;
+  }
+
+  #chart_1.vega-embed details,
+  #chart_1.vega-embed details summary {
+    position: relative;
+  }
+</style>
+<div id="chart_1"></div>
+<script type="text/javascript">
+  var VEGA_DEBUG = (typeof VEGA_DEBUG == "undefined") ? {} : VEGA_DEBUG;
+  (function(spec, embedOpt){
+    let outputDiv = document.currentScript.previousElementSibling;
+    if (outputDiv.id !== "chart_1") {
+      outputDiv = document.getElementById("chart_1");
+    }
+
+    const paths = {
+      "vega": "https://cdn.jsdelivr.net/npm/vega@6?noext",
+      "vega-lib": "https://cdn.jsdelivr.net/npm/vega-lib?noext",
+      "vega-lite": "https://cdn.jsdelivr.net/npm/vega-lite@6.4.1?noext",
+      "vega-embed": "https://cdn.jsdelivr.net/npm/vega-embed@7?noext",
+    };
+
+    function maybeLoadScript(lib, version) {
+      var key = `${lib.replace("-", "")}_version`;
+      return (VEGA_DEBUG[key] == version) ?
+        Promise.resolve(paths[lib]) :
+        new Promise(function(resolve, reject) {
+          var s = document.createElement('script');
+          document.getElementsByTagName("head")[0].appendChild(s);
+          s.async = true;
+          s.onload = () => {
+            VEGA_DEBUG[key] = version;
+            return resolve(paths[lib]);
+          };
+          s.onerror = () => reject(`Error loading script: ${paths[lib]}`);
+          s.src = paths[lib];
+        });
+    }
+
+    function showError(err) {
+      outputDiv.innerHTML = `<div class="error" style="color:red;">${err}</div>`;
+      throw err;
+    }
+
+    function displayChart(vegaEmbed) {
+      vegaEmbed(outputDiv, spec, embedOpt)
+        .catch(err => showError(`Javascript Error: ${err.message}<br>This usually means there's a typo in your chart specification. See the javascript console for the full traceback.`));
+    }
+
+    if(typeof define === "function" && define.amd) {
+      requirejs.config({paths});
+      let deps = ["vega-embed"];
+      require(deps, displayChart, err => showError(`Error loading script: ${err.message}`));
+    } else {
+      maybeLoadScript("vega", "6")
+        .then(() => maybeLoadScript("vega-lite", "6.4.1"))
+        .then(() => maybeLoadScript("vega-embed", "7"))
+        .catch(showError)
+        .then(() => displayChart(vegaEmbed));
+    }
+  })({"config": {"view": {"continuousWidth": 300, "continuousHeight": 300}, "axis": {"grid": false}, "axisX": {"labelOverlap": "greedy"}}, "data": {"name": "data-a4e9fce5ec4c9baac28cbabe913e8fac"}, "mark": {"type": "bar", "height": {"band": 0.85}}, "encoding": {"fill": {"field": "fate", "legend": {"columns": 1, "labelLimit": 300, "orient": "right"}, "scale": {"domain": ["valid barcode", "invalid outer flank", "invalid barcode"], "range": ["#4c78a8", "#72b7b2", "#54a24b"]}, "sort": ["valid barcode", "invalid outer flank", "invalid barcode"], "title": "fate of the read", "type": "nominal"}, "order": {"field": "fate_order", "type": "quantitative"}, "tooltip": [{"field": "well", "type": "nominal"}, {"field": "fate", "type": "nominal"}, {"field": "count", "type": "quantitative"}], "x": {"field": "count", "scale": {"nice": false, "padding": 3}, "title": "reads", "type": "quantitative"}, "y": {"field": "well", "sort": ["A1", "B1", "A2", "B2", "A3", "B3", "A4", "B4", "A5", "B5"], "title": null, "type": "nominal"}}, "height": {"step": 10}, "width": 250, "$schema": "https://vega.github.io/schema/vega-lite/v6.4.1.json", "datasets": {"data-a4e9fce5ec4c9baac28cbabe913e8fac": [{"fate": "valid barcode", "count": 50999, "well": "A1", "fate_order": 0}, {"fate": "invalid barcode", "count": 400, "well": "A1", "fate_order": 2}, {"fate": "invalid outer flank", "count": 15, "well": "A1", "fate_order": 1}, {"fate": "valid barcode", "count": 50999, "well": "B1", "fate_order": 0}, {"fate": "invalid barcode", "count": 400, "well": "B1", "fate_order": 2}, {"fate": "invalid outer flank", "count": 15, "well": "B1", "fate_order": 1}, {"fate": "valid barcode", "count": 50999, "well": "A2", "fate_order": 0}, {"fate": "invalid barcode", "count": 400, "well": "A2", "fate_order": 2}, {"fate": "invalid outer flank", "count": 15, "well": "A2", "fate_order": 1}, {"fate": "valid barcode", "count": 50999, "well": "B2", "fate_order": 0}, {"fate": "invalid barcode", "count": 400, "well": "B2", "fate_order": 2}, {"fate": "invalid outer flank", "count": 15, "well": "B2", "fate_order": 1}, {"fate": "valid barcode", "count": 27003, "well": "A3", "fate_order": 0}, {"fate": "invalid barcode", "count": 720, "well": "A3", "fate_order": 2}, {"fate": "invalid outer flank", "count": 15, "well": "A3", "fate_order": 1}, {"fate": "valid barcode", "count": 27003, "well": "B3", "fate_order": 0}, {"fate": "invalid barcode", "count": 720, "well": "B3", "fate_order": 2}, {"fate": "invalid outer flank", "count": 15, "well": "B3", "fate_order": 1}, {"fate": "valid barcode", "count": 14998, "well": "A4", "fate_order": 0}, {"fate": "invalid barcode", "count": 400, "well": "A4", "fate_order": 2}, {"fate": "invalid outer flank", "count": 15, "well": "A4", "fate_order": 1}, {"fate": "valid barcode", "count": 14998, "well": "B4", "fate_order": 0}, {"fate": "invalid barcode", "count": 400, "well": "B4", "fate_order": 2}, {"fate": "invalid outer flank", "count": 15, "well": "B4", "fate_order": 1}, {"fate": "valid barcode", "count": 8999, "well": "A5", "fate_order": 0}, {"fate": "invalid barcode", "count": 400, "well": "A5", "fate_order": 2}, {"fate": "invalid outer flank", "count": 15, "well": "A5", "fate_order": 1}, {"fate": "valid barcode", "count": 8999, "well": "B5", "fate_order": 0}, {"fate": "invalid barcode", "count": 400, "well": "B5", "fate_order": 2}, {"fate": "invalid outer flank", "count": 15, "well": "B5", "fate_order": 1}]}}, {"mode": "vega-lite"});
+</script></div>
+<details class="notes"><summary>What each fate means</summary>
+<div class="md-block"><ul>
+<li><strong>valid barcode</strong>: the read contains a valid barcode present in either the viral library or the neutralization standard set.</li>
+<li><strong>invalid outer flank</strong>: the read contains a different outer flanking sequence than specified. This outer barcode is used to separate samples on a shared sequencing run, so reads belonging to other samples on a multiplexed run are counted here and are expected in this sequencing regime.</li>
+<li><strong>invalid barcode</strong>: the read contains a barcode sequence not present in either the viral library or the neutralization standard set.</li>
+</ul></div>
+</details>
+<div class="md-block"><h2 id="well-level-qc">Well level QC</h2></div>
+
+<div class="md-block"><p>Each well needs to have enough barcode counts to accurately assess the composition of
+the pool. A well fails if it averages fewer than
+500 counts per barcode.</p>
+<p>There also needs to be sufficient counts of the neutralization standard barcodes for
+normalization and a well fails if fewer than
+0.1% of the total barcode
+counts are from neutralization standard barcodes. Additionally, as the dilution series
+progresses, the fraction of barcode counts from the neutralization standard should
+generally increase as the viral library becomes relatively more dilute. Discrepancies
+here could indicate pipetting errors when performing the serial dilution.</p></div>
+<div class="chart-block">
+<style>
+  #chart_2.vega-embed {
+    width: 100%;
+    display: flex;
+  }
+
+  #chart_2.vega-embed details,
+  #chart_2.vega-embed details summary {
+    position: relative;
+  }
+</style>
+<div id="chart_2"></div>
+<script type="text/javascript">
+  var VEGA_DEBUG = (typeof VEGA_DEBUG == "undefined") ? {} : VEGA_DEBUG;
+  (function(spec, embedOpt){
+    let outputDiv = document.currentScript.previousElementSibling;
+    if (outputDiv.id !== "chart_2") {
+      outputDiv = document.getElementById("chart_2");
+    }
+
+    const paths = {
+      "vega": "https://cdn.jsdelivr.net/npm/vega@6?noext",
+      "vega-lib": "https://cdn.jsdelivr.net/npm/vega-lib?noext",
+      "vega-lite": "https://cdn.jsdelivr.net/npm/vega-lite@6.4.1?noext",
+      "vega-embed": "https://cdn.jsdelivr.net/npm/vega-embed@7?noext",
+    };
+
+    function maybeLoadScript(lib, version) {
+      var key = `${lib.replace("-", "")}_version`;
+      return (VEGA_DEBUG[key] == version) ?
+        Promise.resolve(paths[lib]) :
+        new Promise(function(resolve, reject) {
+          var s = document.createElement('script');
+          document.getElementsByTagName("head")[0].appendChild(s);
+          s.async = true;
+          s.onload = () => {
+            VEGA_DEBUG[key] = version;
+            return resolve(paths[lib]);
+          };
+          s.onerror = () => reject(`Error loading script: ${paths[lib]}`);
+          s.src = paths[lib];
+        });
+    }
+
+    function showError(err) {
+      outputDiv.innerHTML = `<div class="error" style="color:red;">${err}</div>`;
+      throw err;
+    }
+
+    function displayChart(vegaEmbed) {
+      vegaEmbed(outputDiv, spec, embedOpt)
+        .catch(err => showError(`Javascript Error: ${err.message}<br>This usually means there's a typo in your chart specification. See the javascript console for the full traceback.`));
+    }
+
+    if(typeof define === "function" && define.amd) {
+      requirejs.config({paths});
+      let deps = ["vega-embed"];
+      require(deps, displayChart, err => showError(`Error loading script: ${err.message}`));
+    } else {
+      maybeLoadScript("vega", "6")
+        .then(() => maybeLoadScript("vega-lite", "6.4.1"))
+        .then(() => maybeLoadScript("vega-embed", "7"))
+        .catch(showError)
+        .then(() => displayChart(vegaEmbed));
+    }
+  })({"config": {"view": {"continuousWidth": 300, "continuousHeight": 300}, "axis": {"grid": false}, "axisX": {"labelOverlap": "greedy"}}, "hconcat": [{"data": {"name": "data-426bfa2a0caa52f03c5238994092832e"}, "mark": {"type": "bar", "height": {"band": 0.85}}, "encoding": {"fill": {"field": "fails_count_qc", "legend": {"titleLimit": 400}, "scale": {"domain": [false, true], "range": ["#4c78a8", "#e45756"]}, "title": ["fails min_avg_barcode_count_per_well", "(500 counts per barcode)"], "type": "nominal"}, "tooltip": [{"field": "well_name", "type": "nominal"}, {"field": "dilution_factor", "type": "quantitative"}, {"field": "avg_count", "type": "quantitative"}, {"field": "neut_standard_count", "type": "quantitative"}, {"field": "member_count", "type": "quantitative"}], "x": {"axis": {"tickCount": 4}, "field": "avg_count", "scale": {"nice": false, "padding": 3}, "title": "average counts per barcode", "type": "quantitative"}, "y": {"axis": {"labelLimit": 300}, "field": "well_name", "sort": ["A1", "B1", "A2", "B2", "A3", "B3", "A4", "B4", "A5", "B5"], "title": null, "type": "nominal"}}, "height": {"step": 10}, "width": 250}, {"data": {"name": "data-0121fe9c83ad4999f4b6509a30a71f5d"}, "mark": {"type": "bar", "height": {"band": 0.85}}, "encoding": {"fill": {"field": "fails_neut_standard_qc", "legend": {"titleLimit": 400}, "scale": {"domain": [false, true], "range": ["#4c78a8", "#e45756"]}, "title": ["fails min_neut_standard_frac_per_well", "(0.1% of counts from the standard)"], "type": "nominal"}, "tooltip": [{"field": "well_name", "type": "nominal"}, {"field": "dilution_factor", "type": "quantitative"}, {"field": "avg_count", "type": "quantitative"}, {"field": "neut_standard_count", "type": "quantitative"}, {"field": "member_count", "type": "quantitative"}], "x": {"axis": {"tickCount": 4}, "field": "neut_standard_frac", "scale": {"nice": false, "padding": 3}, "title": "fraction of counts from the standard", "type": "quantitative"}, "y": {"axis": null, "field": "well_name", "sort": ["A1", "B1", "A2", "B2", "A3", "B3", "A4", "B4", "A5", "B5"], "title": null, "type": "nominal"}}, "height": {"step": 10}, "width": 250}], "resolve": {"legend": {"fill": "independent"}, "scale": {"fill": "independent", "y": "shared"}}, "spacing": 45, "$schema": "https://vega.github.io/schema/vega-lite/v6.4.1.json", "datasets": {"data-426bfa2a0caa52f03c5238994092832e": [{"well_name": "A1", "dilution_factor": 2, "avg_count": 2833.0, "fails_count_qc": false, "neut_standard_count": 3000, "member_count": 47999}, {"well_name": "A2", "dilution_factor": 4, "avg_count": 2833.0, "fails_count_qc": false, "neut_standard_count": 3000, "member_count": 47999}, {"well_name": "A3", "dilution_factor": 8, "avg_count": 1500.0, "fails_count_qc": false, "neut_standard_count": 3000, "member_count": 24003}, {"well_name": "A4", "dilution_factor": 16, "avg_count": 833.2, "fails_count_qc": false, "neut_standard_count": 3000, "member_count": 11998}, {"well_name": "A5", "dilution_factor": 32, "avg_count": 499.9, "fails_count_qc": true, "neut_standard_count": 3000, "member_count": 5999}, {"well_name": "B1", "dilution_factor": 2, "avg_count": 2833.0, "fails_count_qc": false, "neut_standard_count": 3000, "member_count": 47999}, {"well_name": "B2", "dilution_factor": 4, "avg_count": 2833.0, "fails_count_qc": false, "neut_standard_count": 3000, "member_count": 47999}, {"well_name": "B3", "dilution_factor": 8, "avg_count": 1500.0, "fails_count_qc": false, "neut_standard_count": 3000, "member_count": 24003}, {"well_name": "B4", "dilution_factor": 16, "avg_count": 833.2, "fails_count_qc": false, "neut_standard_count": 3000, "member_count": 11998}, {"well_name": "B5", "dilution_factor": 32, "avg_count": 499.9, "fails_count_qc": true, "neut_standard_count": 3000, "member_count": 5999}], "data-0121fe9c83ad4999f4b6509a30a71f5d": [{"well_name": "A1", "dilution_factor": 2, "neut_standard_frac": 0.05882, "fails_neut_standard_qc": false, "avg_count": 2833.0, "neut_standard_count": 3000, "member_count": 47999}, {"well_name": "A2", "dilution_factor": 4, "neut_standard_frac": 0.05882, "fails_neut_standard_qc": false, "avg_count": 2833.0, "neut_standard_count": 3000, "member_count": 47999}, {"well_name": "A3", "dilution_factor": 8, "neut_standard_frac": 0.1111, "fails_neut_standard_qc": false, "avg_count": 1500.0, "neut_standard_count": 3000, "member_count": 24003}, {"well_name": "A4", "dilution_factor": 16, "neut_standard_frac": 0.2, "fails_neut_standard_qc": false, "avg_count": 833.2, "neut_standard_count": 3000, "member_count": 11998}, {"well_name": "A5", "dilution_factor": 32, "neut_standard_frac": 0.3334, "fails_neut_standard_qc": false, "avg_count": 499.9, "neut_standard_count": 3000, "member_count": 5999}, {"well_name": "B1", "dilution_factor": 2, "neut_standard_frac": 0.05882, "fails_neut_standard_qc": false, "avg_count": 2833.0, "neut_standard_count": 3000, "member_count": 47999}, {"well_name": "B2", "dilution_factor": 4, "neut_standard_frac": 0.05882, "fails_neut_standard_qc": false, "avg_count": 2833.0, "neut_standard_count": 3000, "member_count": 47999}, {"well_name": "B3", "dilution_factor": 8, "neut_standard_frac": 0.1111, "fails_neut_standard_qc": false, "avg_count": 1500.0, "neut_standard_count": 3000, "member_count": 24003}, {"well_name": "B4", "dilution_factor": 16, "neut_standard_frac": 0.2, "fails_neut_standard_qc": false, "avg_count": 833.2, "neut_standard_count": 3000, "member_count": 11998}, {"well_name": "B5", "dilution_factor": 32, "neut_standard_frac": 0.3334, "fails_neut_standard_qc": false, "avg_count": 499.9, "neut_standard_count": 3000, "member_count": 5999}]}}, {"mode": "vega-lite"});
+</script></div>
+<div class="md-block"><h2 id="identifying-the-linear-range">Identifying the linear range</h2></div>
+<style>
+details.warning {
+  background: #fff8e1; border-left: 4px solid #f0ad4e; margin: 0.4em 0;
+  padding: 0.4em 0.8em;
+}
+details.warning summary { cursor: pointer; list-style: none; }
+details.warning .scroll-box { background: white; }
+details.warning summary::-webkit-details-marker { display: none; }
+details.warning .toggle {
+  border: 1px solid #0366d6; border-radius: 1em; color: #0366d6; font-size: 0.85em;
+  margin-left: 0.5em; padding: 0.05em 0.6em; white-space: nowrap;
+}
+details.warning summary:hover .toggle { background: #0366d6; color: white; }
+details.warning .toggle::before { content: "\25B8  "; }
+details.warning[open] .toggle::before { content: "\25BE  "; }
+details.warning .hide, details.warning[open] .show { display: none; }
+details.warning[open] .hide { display: inline; }
+details.warning.error { background: #fdecea; border-left-color: #d7373f; }
+</style><details class="warning"><summary><b>1</b> dilution left out of the fit, leaving a gap in the dilution series <span class="toggle"><span class="show">show</span><span class="hide">hide</span> dilution</span></summary><p>Every well at these dilutions either failed a QC threshold or had no countable reads, so they are not fit. A window is a run of consecutive dilutions among those that are fit, so a window can close over this gap and cover a wider span of the series than its number of dilutions suggests. Such a window is marked in the table above and is not eligible to be selected, as its middle is not the middle of the dilutions the plate holds and its slope can be pulled into tolerance by the wider step. The composition is read from a window of genuinely consecutive dilutions instead, which may be more dilute than the gap.</p><div class="scroll-box" style="width: fit-content"><table class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th><div class="head">dilution</div></th>
+      <th><div class="head">wells</div></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>32</td>
+      <td>A5, B5</td>
+    </tr>
+  </tbody>
+</table></div></details>
+<div class="md-block"><p>The linear range for a pool is determined by examining how the share of neutralization
+standard counts changes across the dilution series. At high concentrations of the viral
+pool (low dilution factor), it is possible to saturate the cellular capacity to produce
+barcoded nucleic acid. In this regime, adding less virus doesn't necessarily result in a
+corresponding decrease in viral barcode counts and so the fraction of neutralization
+standard barcodes remains relatively consistent. As the pool is diluted further, there
+should be a point where a linear relationship (on a log-scale) is observed between the
+share of neutralization standard counts and the dilution factor.</p>
+<p>To determine this point, lines are fit to a series of
+3 consecutive dilutions with a sliding window
+of 1 dilution. In ideal conditions this slope would be +1, meaning a
+2-fold dilution of the library pool would result in a 2-fold increase in the amount of
+neutralization standard. The first (most concentrated) dilution window with a slope of
++1 +/- 0.3 is selected and the middle
+dilution from this window is the recommended dilution factor. This is quantified in the
+following table:</p></div>
+<div class="scroll-box" style="width: fit-content"><table class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th><div class="head">dilutions</div></th>
+      <th><div class="head">slope</div></th>
+      <th><div class="head">standard error</div></th>
+      <th><div class="head">off ideal by</div></th>
+      <th><div class="head">within tolerance</div></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>2-8</td>
+      <td>0.4999</td>
+      <td>0.2886</td>
+      <td>0.5001</td>
+      <td>False</td>
+    </tr>
+    <tr>
+      <td><b>4-16</b></td>
+      <td><b>1</b></td>
+      <td><b>0.0001822</b></td>
+      <td><b>0.0001052</b></td>
+      <td><b>True</b></td>
+    </tr>
+  </tbody>
+</table></div>
+<div class="md-block"><p>The plot below displays the neutralization standard odds (fraction of standard / 1
+- fraction of standard) versus the reciprocal dilution factor on a log-log scale.
+The linear fit to the dilution windows are drawn with the recommended dilution marked by
+a dashed vertical line. The downstream compositional analysis of the pool is based
+on the wells at this chosen dilution factor.</p></div>
+<div class="md-block"><p><strong>Recommended dilution factor: 8-fold</strong></p></div>
+<div class="chart-block">
+<style>
+  #chart_3.vega-embed {
+    width: 100%;
+    display: flex;
+  }
+
+  #chart_3.vega-embed details,
+  #chart_3.vega-embed details summary {
+    position: relative;
+  }
+</style>
+<div id="chart_3"></div>
+<script type="text/javascript">
+  var VEGA_DEBUG = (typeof VEGA_DEBUG == "undefined") ? {} : VEGA_DEBUG;
+  (function(spec, embedOpt){
+    let outputDiv = document.currentScript.previousElementSibling;
+    if (outputDiv.id !== "chart_3") {
+      outputDiv = document.getElementById("chart_3");
+    }
+
+    const paths = {
+      "vega": "https://cdn.jsdelivr.net/npm/vega@6?noext",
+      "vega-lib": "https://cdn.jsdelivr.net/npm/vega-lib?noext",
+      "vega-lite": "https://cdn.jsdelivr.net/npm/vega-lite@6.4.1?noext",
+      "vega-embed": "https://cdn.jsdelivr.net/npm/vega-embed@7?noext",
+    };
+
+    function maybeLoadScript(lib, version) {
+      var key = `${lib.replace("-", "")}_version`;
+      return (VEGA_DEBUG[key] == version) ?
+        Promise.resolve(paths[lib]) :
+        new Promise(function(resolve, reject) {
+          var s = document.createElement('script');
+          document.getElementsByTagName("head")[0].appendChild(s);
+          s.async = true;
+          s.onload = () => {
+            VEGA_DEBUG[key] = version;
+            return resolve(paths[lib]);
+          };
+          s.onerror = () => reject(`Error loading script: ${paths[lib]}`);
+          s.src = paths[lib];
+        });
+    }
+
+    function showError(err) {
+      outputDiv.innerHTML = `<div class="error" style="color:red;">${err}</div>`;
+      throw err;
+    }
+
+    function displayChart(vegaEmbed) {
+      vegaEmbed(outputDiv, spec, embedOpt)
+        .catch(err => showError(`Javascript Error: ${err.message}<br>This usually means there's a typo in your chart specification. See the javascript console for the full traceback.`));
+    }
+
+    if(typeof define === "function" && define.amd) {
+      requirejs.config({paths});
+      let deps = ["vega-embed"];
+      require(deps, displayChart, err => showError(`Error loading script: ${err.message}`));
+    } else {
+      maybeLoadScript("vega", "6")
+        .then(() => maybeLoadScript("vega-lite", "6.4.1"))
+        .then(() => maybeLoadScript("vega-embed", "7"))
+        .catch(showError)
+        .then(() => displayChart(vegaEmbed));
+    }
+  })({"config": {"view": {"continuousWidth": 300, "continuousHeight": 300}, "axisX": {"labelOverlap": "greedy"}}, "layer": [{"data": {"name": "data-01db939ba2890f57dda9fd6618ff131f"}, "mark": {"type": "line", "clip": true, "color": "black", "opacity": 0.25, "strokeDash": [6, 3], "strokeWidth": 2}, "encoding": {"detail": {"field": "window", "type": "nominal"}, "tooltip": [{"field": "window", "type": "nominal"}], "x": {"field": "dilution_factor", "scale": {"type": "log"}, "title": "pool reciprocal dilution factor", "type": "quantitative"}, "y": {"field": "neut_standard_odds", "scale": {"domain": [0.04167, 0.3751], "nice": false, "type": "log"}, "title": "neutralization standard odds, frac / (1 - frac)", "type": "quantitative"}}, "transform": [{"filter": "ideal_slope_line"}, {"filter": "length(data('window_fit_store')) <= 1"}, {"filter": "length(data('window_fit_store')) ? indexof(window_fit.window, datum.window) >= 0 : datum.window === '4-16 (recommended)'"}]}, {"data": {"name": "data-80c7bdcdf2dfc26f3499a4b20acec49b"}, "mark": {"type": "line", "clip": true, "color": "black", "strokeDash": [6, 3], "strokeWidth": 2}, "encoding": {"detail": {"field": "window", "type": "nominal"}, "tooltip": [{"field": "window", "type": "nominal"}], "x": {"field": "dilution_factor", "scale": {"type": "log"}, "title": "pool reciprocal dilution factor", "type": "quantitative"}, "y": {"field": "neut_standard_odds", "scale": {"domain": [0.04167, 0.3751], "nice": false, "type": "log"}, "title": "neutralization standard odds, frac / (1 - frac)", "type": "quantitative"}}, "transform": [{"filter": "ideal_slope_line"}, {"filter": "length(data('window_fit_store')) <= 1"}, {"filter": "length(data('window_fit_store')) ? indexof(window_fit.window, datum.window) >= 0 : datum.window === '4-16 (recommended)'"}]}, {"data": {"name": "data-282019f9775f3ebf5cc3d5e94d2cf95c"}, "mark": {"type": "circle", "clip": true, "size": 60}, "encoding": {"color": {"field": "fails_qc", "scale": {"domain": [false, true], "range": ["#4c78a8", "#e45756"]}, "title": "fails a threshold", "type": "nominal"}, "tooltip": [{"field": "well_name", "type": "nominal"}, {"field": "dilution_factor", "type": "quantitative"}, {"field": "neut_standard_frac", "type": "quantitative"}, {"field": "neut_standard_odds", "type": "quantitative"}, {"field": "viral_count", "type": "quantitative"}, {"field": "neut_standard_count", "type": "quantitative"}], "x": {"field": "dilution_factor", "scale": {"type": "log"}, "title": "pool reciprocal dilution factor", "type": "quantitative"}, "y": {"field": "neut_standard_odds", "scale": {"domain": [0.04167, 0.3751], "nice": false, "type": "log"}, "title": "neutralization standard odds, frac / (1 - frac)", "type": "quantitative"}}}, {"data": {"name": "data-8152d1d8cf3959f40665de497fd6a91f"}, "mark": {"type": "rule", "color": "black", "strokeDash": [2, 2]}, "encoding": {"x": {"field": "dilution_factor", "scale": {"type": "log"}, "title": "pool reciprocal dilution factor", "type": "quantitative"}}}, {"data": {"name": "data-60c15ea57b44f75b69c8d41c1b37d1ad"}, "mark": {"type": "line", "opacity": 0.3, "strokeWidth": 2}, "encoding": {"color": {"field": "window", "legend": null, "scale": {"domain": ["2-8", "4-16 (recommended)"]}, "title": "window of dilutions", "type": "nominal"}, "tooltip": [{"field": "window", "type": "nominal"}, {"field": "slope", "type": "quantitative"}], "x": {"field": "dilution_factor", "scale": {"type": "log"}, "title": "pool reciprocal dilution factor", "type": "quantitative"}, "y": {"field": "neut_standard_odds", "scale": {"domain": [0.04167, 0.3751], "nice": false, "type": "log"}, "title": "neutralization standard odds, frac / (1 - frac)", "type": "quantitative"}}, "transform": [{"filter": "length(data('window_fit_store')) ? indexof(window_fit.window, datum.window) >= 0 : datum.window === '4-16 (recommended)'"}]}, {"data": {"name": "data-264835ff31d684a365ece59839183d47"}, "mark": {"type": "line", "strokeWidth": 2}, "encoding": {"color": {"field": "window", "legend": {"symbolStrokeWidth": 3, "symbolType": "stroke"}, "scale": {"domain": ["2-8", "4-16 (recommended)"]}, "title": "window of dilutions", "type": "nominal"}, "tooltip": [{"field": "window", "type": "nominal"}, {"field": "slope", "type": "quantitative"}], "x": {"field": "dilution_factor", "scale": {"type": "log"}, "title": "pool reciprocal dilution factor", "type": "quantitative"}, "y": {"field": "neut_standard_odds", "scale": {"domain": [0.04167, 0.3751], "nice": false, "type": "log"}, "title": "neutralization standard odds, frac / (1 - frac)", "type": "quantitative"}}, "name": "view_15a7f819115e0b2b_5", "transform": [{"filter": "length(data('window_fit_store')) ? indexof(window_fit.window, datum.window) >= 0 : datum.window === '4-16 (recommended)'"}]}], "height": 300, "params": [{"name": "ideal_slope_line", "bind": {"input": "checkbox", "name": "ideal slope line "}, "value": false}, {"name": "window_fit", "select": {"type": "point", "fields": ["window"]}, "bind": "legend", "value": [{"window": "4-16 (recommended)"}], "views": ["view_15a7f819115e0b2b_5"]}], "resolve": {"legend": {"color": "independent"}, "scale": {"color": "independent"}}, "width": 400, "$schema": "https://vega.github.io/schema/vega-lite/v6.4.1.json", "datasets": {"data-01db939ba2890f57dda9fd6618ff131f": [{"dilution_factor": 2, "neut_standard_odds": 0.03937, "window": "2-8"}, {"dilution_factor": 4, "neut_standard_odds": 0.07874, "window": "2-8"}, {"dilution_factor": 8, "neut_standard_odds": 0.1575, "window": "2-8"}, {"dilution_factor": 16, "neut_standard_odds": 0.315, "window": "2-8"}, {"dilution_factor": 2, "neut_standard_odds": 0.03125, "window": "4-16 (recommended)"}, {"dilution_factor": 4, "neut_standard_odds": 0.0625, "window": "4-16 (recommended)"}, {"dilution_factor": 8, "neut_standard_odds": 0.125, "window": "4-16 (recommended)"}, {"dilution_factor": 16, "neut_standard_odds": 0.25, "window": "4-16 (recommended)"}], "data-80c7bdcdf2dfc26f3499a4b20acec49b": [{"dilution_factor": 2, "neut_standard_odds": 0.03937, "window": "2-8"}, {"dilution_factor": 4, "neut_standard_odds": 0.07874, "window": "2-8"}, {"dilution_factor": 8, "neut_standard_odds": 0.1575, "window": "2-8"}, {"dilution_factor": 4, "neut_standard_odds": 0.0625, "window": "4-16 (recommended)"}, {"dilution_factor": 8, "neut_standard_odds": 0.125, "window": "4-16 (recommended)"}, {"dilution_factor": 16, "neut_standard_odds": 0.25, "window": "4-16 (recommended)"}], "data-282019f9775f3ebf5cc3d5e94d2cf95c": [{"well_name": "A1", "dilution_factor": 2, "neut_standard_odds": 0.0625, "neut_standard_frac": 0.05882, "viral_count": 47999, "neut_standard_count": 3000, "fails_qc": false}, {"well_name": "A2", "dilution_factor": 4, "neut_standard_odds": 0.0625, "neut_standard_frac": 0.05882, "viral_count": 47999, "neut_standard_count": 3000, "fails_qc": false}, {"well_name": "A3", "dilution_factor": 8, "neut_standard_odds": 0.125, "neut_standard_frac": 0.1111, "viral_count": 24003, "neut_standard_count": 3000, "fails_qc": false}, {"well_name": "A4", "dilution_factor": 16, "neut_standard_odds": 0.25, "neut_standard_frac": 0.2, "viral_count": 11998, "neut_standard_count": 3000, "fails_qc": false}, {"well_name": "A5", "dilution_factor": 32, "neut_standard_odds": 0.5001, "neut_standard_frac": 0.3334, "viral_count": 5999, "neut_standard_count": 3000, "fails_qc": true}, {"well_name": "B1", "dilution_factor": 2, "neut_standard_odds": 0.0625, "neut_standard_frac": 0.05882, "viral_count": 47999, "neut_standard_count": 3000, "fails_qc": false}, {"well_name": "B2", "dilution_factor": 4, "neut_standard_odds": 0.0625, "neut_standard_frac": 0.05882, "viral_count": 47999, "neut_standard_count": 3000, "fails_qc": false}, {"well_name": "B3", "dilution_factor": 8, "neut_standard_odds": 0.125, "neut_standard_frac": 0.1111, "viral_count": 24003, "neut_standard_count": 3000, "fails_qc": false}, {"well_name": "B4", "dilution_factor": 16, "neut_standard_odds": 0.25, "neut_standard_frac": 0.2, "viral_count": 11998, "neut_standard_count": 3000, "fails_qc": false}, {"well_name": "B5", "dilution_factor": 32, "neut_standard_odds": 0.5001, "neut_standard_frac": 0.3334, "viral_count": 5999, "neut_standard_count": 3000, "fails_qc": true}], "data-8152d1d8cf3959f40665de497fd6a91f": [{"dilution_factor": 8}], "data-60c15ea57b44f75b69c8d41c1b37d1ad": [{"dilution_factor": 2, "neut_standard_odds": 0.05568, "window": "2-8", "slope": 0.4999}, {"dilution_factor": 4, "neut_standard_odds": 0.07874, "window": "2-8", "slope": 0.4999}, {"dilution_factor": 8, "neut_standard_odds": 0.1114, "window": "2-8", "slope": 0.4999}, {"dilution_factor": 16, "neut_standard_odds": 0.1575, "window": "2-8", "slope": 0.4999}, {"dilution_factor": 4, "neut_standard_odds": 0.0625, "window": "4-16 (recommended)", "slope": 1.0}, {"dilution_factor": 8, "neut_standard_odds": 0.125, "window": "4-16 (recommended)", "slope": 1.0}, {"dilution_factor": 16, "neut_standard_odds": 0.25, "window": "4-16 (recommended)", "slope": 1.0}], "data-264835ff31d684a365ece59839183d47": [{"dilution_factor": 2, "neut_standard_odds": 0.05568, "window": "2-8", "slope": 0.4999}, {"dilution_factor": 4, "neut_standard_odds": 0.07874, "window": "2-8", "slope": 0.4999}, {"dilution_factor": 8, "neut_standard_odds": 0.1114, "window": "2-8", "slope": 0.4999}, {"dilution_factor": 4, "neut_standard_odds": 0.0625, "window": "4-16 (recommended)", "slope": 1.0}, {"dilution_factor": 8, "neut_standard_odds": 0.125, "window": "4-16 (recommended)", "slope": 1.0}, {"dilution_factor": 16, "neut_standard_odds": 0.25, "window": "4-16 (recommended)", "slope": 1.0}]}}, {"mode": "vega-lite"});
+</script></div>
+<details class="notes"><summary>How can I interact with this plot?</summary>
+<div class="md-block"><p>By default, the linear fit for the window containing the recommended dilution
+factor is displayed. The line is solid across the window, continuing fainter
+through the rest of the dilution range. Multiple windows can be selected by shift
+clicking the windows in the legend. The ideal slope (+1) line can be overlayed if a
+single window is selected for comparison purposes.</p></div>
+</details>
+<div class="md-block"><h2 id="pool-level-qc">Pool level QC</h2></div>
+
+<div class="md-block"><p>The following table classifies the barcodes of all reads that came from the chosen
+dilution factor wells. Reads with barcodes within 1 nucleotide of
+an expected barcode is likely sequencing error where as those further away may
+indicate contamination.</p></div>
+<div class="scroll-box" style="width: fit-content"><table class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th><div class="head">reads</div></th>
+      <th><div class="head">count</div></th>
+      <th><div class="head">fraction</div></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>known barcode or neut standard</td>
+      <td>54006</td>
+      <td>0.974</td>
+    </tr>
+    <tr>
+      <td>&lt;= 1 nt of known barcode</td>
+      <td>240</td>
+      <td>0.004329</td>
+    </tr>
+    <tr>
+      <td>&gt; 1 nt of known barcode</td>
+      <td>400</td>
+      <td>0.007214</td>
+    </tr>
+    <tr>
+      <td>discarded barcode</td>
+      <td>800</td>
+      <td>0.01443</td>
+    </tr>
+  </tbody>
+</table></div>
+<div class="md-block"><p>The following barcodes were intentionally marked for discard:</p></div>
+<div class="scroll-box" style="width: fit-content"><table class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th><div class="head">barcode</div></th>
+      <th><div class="head">reason discarded</div></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>GGCAGATTTTCATATT</td>
+      <td>made up for this example</td>
+    </tr>
+  </tbody>
+</table></div>
+<div class="md-block"><h2 id="pool-composition">Pool composition</h2></div>
+
+<div class="md-block"><p>A perfectly balanced pool would have equal representation from each strain,
+represented by the red dashed line on the barplot below. The degree of variation from
+this equal share should be assessed for each strain to determine whether and how to
+perform any subsequent re-pooling attempts.</p></div>
+<div class="md-block"><p>The relative representation of each barcode for any given strain can also be
+examined for cases where there are multiple barcodes.</p></div>
+<div style="display: flex; flex-wrap: wrap; gap: 0.6em; margin: 1em 0 0.4em"><div style="border: 1px solid #ddd; border-radius: 6px; min-width: 6em; padding: 0.5em 1em; text-align: center"><div style="font-size: 1.6em; font-weight: bold">2.0-fold</div><div style="color: #555; font-size: 0.85em">highest : lowest strain</div></div><div style="border: 1px solid #ddd; border-radius: 6px; min-width: 6em; padding: 0.5em 1em; text-align: center"><div style="font-size: 1.6em; font-weight: bold">1.7x over</div><div style="color: #555; font-size: 0.85em">highest vs even share</div></div><div style="border: 1px solid #ddd; border-radius: 6px; min-width: 6em; padding: 0.5em 1em; text-align: center"><div style="font-size: 1.6em; font-weight: bold">1.2x under</div><div style="color: #555; font-size: 0.85em">lowest vs even share</div></div><div style="border: 1px solid #ddd; border-radius: 6px; min-width: 6em; padding: 0.5em 1em; text-align: center"><div style="font-size: 1.6em; font-weight: bold">5 / 5</div><div style="color: #555; font-size: 0.85em">strains within 2-fold of even</div></div><div style="border: 1px solid #ddd; border-radius: 6px; min-width: 6em; padding: 0.5em 1em; text-align: center"><div style="font-size: 1.6em; font-weight: bold">0.21</div><div style="color: #555; font-size: 0.85em">Gini coefficient</div></div><div style="border: 1px solid #ddd; border-radius: 6px; min-width: 6em; padding: 0.5em 1em; text-align: center"><div style="font-size: 1.6em; font-weight: bold">0.89</div><div style="color: #555; font-size: 0.85em">Simpson evenness</div></div></div><p></p>
+<details class="notes"><summary>What are the Gini coefficient and Simpson evenness metrics?</summary>
+<div class="md-block"><p>Both the Gini coefficient and Simpson evenness summarize how evenly the pool
+is balanced. This can be useful for comparing pooling attempts or evaluating
+pool balancing across libraries. Note, these are computed over all strains
+with non-zero read counts (strains with no reads are left out of these
+metrics).</p>
+<p><strong>Gini coefficient</strong>: this gives a value from 0 (perfectly balanced) to 1 (all
+reads map to one strain). It is computed as half the mean absolute
+difference between every pair of shares, relative to the mean share
+$\bar{s} = 1/n$, scaled by $n / (n - 1)$. This scaling factor ensures that
+the ceiling is 1, regardless of the number of strains. This is sometimes
+referred to as the normalized or small-sample Gini coefficient.</p>
+<p>$$G = \frac{n}{n - 1} \cdot \frac{\sum_i \sum_j |s_i - s_j|}{2 n^2 \bar{s}}$$</p>
+<p><strong>Simpson evenness</strong>: this gives the effective number of equally represented
+strains (the inverse Simpson index), divided by the pool size $n$ so that
+pools with different numbers of strains are on the same scale. This ranges
+from 1 when the pool is perfectly balanced to $1/n$ when all reads map to one
+strain.</p>
+<p>$$E = \frac{1}{n \sum_i s_i^2}$$</p></div>
+</details>
+<div class="chart-block">
+<style>
+  #chart_4.vega-embed {
+    width: 100%;
+    display: flex;
+  }
+
+  #chart_4.vega-embed details,
+  #chart_4.vega-embed details summary {
+    position: relative;
+  }
+</style>
+<div id="chart_4"></div>
+<script type="text/javascript">
+  var VEGA_DEBUG = (typeof VEGA_DEBUG == "undefined") ? {} : VEGA_DEBUG;
+  (function(spec, embedOpt){
+    let outputDiv = document.currentScript.previousElementSibling;
+    if (outputDiv.id !== "chart_4") {
+      outputDiv = document.getElementById("chart_4");
+    }
+
+    const paths = {
+      "vega": "https://cdn.jsdelivr.net/npm/vega@6?noext",
+      "vega-lib": "https://cdn.jsdelivr.net/npm/vega-lib?noext",
+      "vega-lite": "https://cdn.jsdelivr.net/npm/vega-lite@6.4.1?noext",
+      "vega-embed": "https://cdn.jsdelivr.net/npm/vega-embed@7?noext",
+    };
+
+    function maybeLoadScript(lib, version) {
+      var key = `${lib.replace("-", "")}_version`;
+      return (VEGA_DEBUG[key] == version) ?
+        Promise.resolve(paths[lib]) :
+        new Promise(function(resolve, reject) {
+          var s = document.createElement('script');
+          document.getElementsByTagName("head")[0].appendChild(s);
+          s.async = true;
+          s.onload = () => {
+            VEGA_DEBUG[key] = version;
+            return resolve(paths[lib]);
+          };
+          s.onerror = () => reject(`Error loading script: ${paths[lib]}`);
+          s.src = paths[lib];
+        });
+    }
+
+    function showError(err) {
+      outputDiv.innerHTML = `<div class="error" style="color:red;">${err}</div>`;
+      throw err;
+    }
+
+    function displayChart(vegaEmbed) {
+      vegaEmbed(outputDiv, spec, embedOpt)
+        .catch(err => showError(`Javascript Error: ${err.message}<br>This usually means there's a typo in your chart specification. See the javascript console for the full traceback.`));
+    }
+
+    if(typeof define === "function" && define.amd) {
+      requirejs.config({paths});
+      let deps = ["vega-embed"];
+      require(deps, displayChart, err => showError(`Error loading script: ${err.message}`));
+    } else {
+      maybeLoadScript("vega", "6")
+        .then(() => maybeLoadScript("vega-lite", "6.4.1"))
+        .then(() => maybeLoadScript("vega-embed", "7"))
+        .catch(showError)
+        .then(() => displayChart(vegaEmbed));
+    }
+  })({"config": {"view": {"continuousWidth": 300, "continuousHeight": 300}, "axis": {"grid": false}, "axisX": {"labelOverlap": "greedy"}}, "hconcat": [{"layer": [{"data": {"name": "data-6b445b611d14a75eab1ca5beb4b5c043"}, "mark": {"type": "bar", "fill": "gray", "height": {"band": 0.85}}, "encoding": {"stroke": {"value": "black"}, "strokeWidth": {"condition": {"param": "unit_hover", "value": 2, "empty": false}, "value": 0}, "tooltip": [{"field": "unit", "type": "nominal"}, {"field": "strain", "type": "nominal"}, {"field": "measured_share", "type": "quantitative"}], "x": {"field": "measured_share", "scale": {"nice": false, "padding": 3}, "title": "share of the pool per strain", "type": "quantitative"}, "y": {"axis": {"labelLimit": 300}, "field": "unit", "scale": {"domain": ["A/alpha/2/2020", "A/beta/2/2021", "A/alpha/1/2020", "A/alpha/3/2020", "A/beta/1/2021", "A/beta/3/2021"]}, "sort": ["A/alpha/2/2020", "A/beta/2/2021", "A/alpha/1/2020", "A/alpha/3/2020", "A/beta/1/2021", "A/beta/3/2021"], "title": null, "type": "nominal"}}, "name": "view_be3004140ed7b77b_0"}, {"data": {"name": "data-123619294d46a7020083e607ad54a4dc"}, "mark": {"type": "rule", "color": "red", "strokeDash": [2, 2], "strokeWidth": 2}, "encoding": {"x": {"field": "even_share", "type": "quantitative"}}}], "height": {"step": 10}, "width": 250}, {"data": {"name": "data-667fc16a308f6be2ee4903835fcc02b5"}, "mark": {"type": "bar", "height": {"band": 0.85}}, "encoding": {"fill": {"field": "barcode_number", "title": "barcode", "type": "nominal"}, "stroke": {"value": "black"}, "strokeWidth": {"condition": {"param": "unit_hover", "value": 2, "empty": false}, "value": 0}, "tooltip": [{"field": "unit", "type": "nominal"}, {"field": "barcode", "type": "nominal"}, {"field": "barcode_share", "type": "quantitative"}], "x": {"field": "barcode_share", "title": "share of the strain per barcode", "type": "quantitative"}, "y": {"axis": null, "field": "unit", "scale": {"domain": ["A/alpha/2/2020", "A/beta/2/2021", "A/alpha/1/2020", "A/alpha/3/2020", "A/beta/1/2021", "A/beta/3/2021"]}, "sort": ["A/alpha/2/2020", "A/beta/2/2021", "A/alpha/1/2020", "A/alpha/3/2020", "A/beta/1/2021", "A/beta/3/2021"], "title": null, "type": "nominal"}}, "height": {"step": 10}, "name": "view_0e2ffc5596c71dc8_1", "width": 250}], "params": [{"name": "unit_hover", "select": {"type": "point", "clear": "pointerout", "fields": ["unit"], "on": "pointerover"}, "views": ["view_be3004140ed7b77b_0", "view_0e2ffc5596c71dc8_1"]}], "resolve": {"scale": {"y": "shared"}}, "$schema": "https://vega.github.io/schema/vega-lite/v6.4.1.json", "datasets": {"data-6b445b611d14a75eab1ca5beb4b5c043": [{"unit": "A/alpha/2/2020", "measured_share": 0.2857, "strain": "A/alpha/2/2020"}, {"unit": "A/beta/2/2021", "measured_share": 0.2857, "strain": "A/beta/2/2021"}, {"unit": "A/alpha/1/2020", "measured_share": 0.1429, "strain": "A/alpha/1/2020"}, {"unit": "A/alpha/3/2020", "measured_share": 0.1429, "strain": "A/alpha/3/2020"}, {"unit": "A/beta/1/2021", "measured_share": 0.1429, "strain": "A/beta/1/2021"}, {"unit": "A/beta/3/2021", "measured_share": 0.0, "strain": "A/beta/3/2021"}], "data-123619294d46a7020083e607ad54a4dc": [{"even_share": 0.1667}], "data-667fc16a308f6be2ee4903835fcc02b5": [{"barcode": "AAAGCGGCACTTGTGA", "mean_fraction": 0.1429, "strain": "A/alpha/1/2020", "unit": "A/alpha/1/2020", "unit_share": 0.1429, "barcode_share": 1.0, "barcode_number": "1"}, {"barcode": "AGTGTTCCCCACGCCG", "mean_fraction": 0.1429, "strain": "A/alpha/2/2020", "unit": "A/alpha/2/2020", "unit_share": 0.2857, "barcode_share": 0.5, "barcode_number": "1"}, {"barcode": "CTTGGGTCTTCTGTGT", "mean_fraction": 0.1429, "strain": "A/alpha/2/2020", "unit": "A/alpha/2/2020", "unit_share": 0.2857, "barcode_share": 0.5, "barcode_number": "2"}, {"barcode": "TGTTCGCGTGGTGCTG", "mean_fraction": 0.1429, "strain": "A/alpha/3/2020", "unit": "A/alpha/3/2020", "unit_share": 0.1429, "barcode_share": 1.0, "barcode_number": "1"}, {"barcode": "AGACAAAGCACGCCAT", "mean_fraction": 0.1429, "strain": "A/beta/1/2021", "unit": "A/beta/1/2021", "unit_share": 0.1429, "barcode_share": 1.0, "barcode_number": "1"}, {"barcode": "AAGGCCAAAAAAAGGC", "mean_fraction": 0.1429, "strain": "A/beta/2/2021", "unit": "A/beta/2/2021", "unit_share": 0.2857, "barcode_share": 0.5, "barcode_number": "1"}, {"barcode": "CCATACCAAGAGGTAG", "mean_fraction": 0.1429, "strain": "A/beta/2/2021", "unit": "A/beta/2/2021", "unit_share": 0.2857, "barcode_share": 0.5, "barcode_number": "2"}, {"barcode": "TAGTCTCAGAATCTTG", "mean_fraction": 0.0, "strain": "A/beta/3/2021", "unit": "A/beta/3/2021", "unit_share": 0.0, "barcode_share": null, "barcode_number": "1"}]}}, {"mode": "vega-lite"});
+</script></div>
+<div class="md-block"><p>The following strains were not detected at all in the chosen dilution factor
+wells.</p></div>
+<div class="scroll-box" style="width: fit-content"><table class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th><div class="head">strain</div></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>A/beta/3/2021</td>
+    </tr>
+  </tbody>
+</table></div>
+<script>
+const links = [...document.querySelectorAll("nav.sidebar a[href^='#']")];
+const headings = links.map((a) => document.getElementById(a.hash.slice(1)));
+function pickSection() {
+  const atFoot = window.innerHeight + window.scrollY
+    >= document.documentElement.scrollHeight - 2;
+  let current = 0;
+  headings.forEach((h, i) => {
+    if (h.getBoundingClientRect().top <= window.innerHeight / 5) current = i;
+  });
+  if (atFoot) current = headings.length - 1;
+  links.forEach((a, i) => a.classList.toggle("active", i === current));
+}
+window.addEventListener("scroll", pickSection, { passive: true });
+window.addEventListener("resize", pickSection);
+window.addEventListener("load", pickSection);
+pickSection();
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="document.querySelectorAll('.md-block').forEach(
+    (el) => renderMathInElement(el, {delimiters: [
+      {left: '$$', right: '$$', display: true},
+      {left: '$', right: '$', display: false}
+    ]})
+  )"></script>
+</body>
+</html>
